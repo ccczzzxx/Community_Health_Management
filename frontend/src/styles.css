@@ -1,0 +1,61 @@
+:root {
+  --bg: rgb(255,250,235);
+  --card: rgb(255,250,235);
+  --line: #e6e8ef;
+  --text: #1f2d3d;
+  --primary: #1f7a8c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  background: rgb(255,250,235);
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.page-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.toolbar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.chart {
+  width: 100%;
+  height: 320px;
+}
+
+/* 覆盖 Element Plus 表格背景色 */
+.el-table,
+.el-table__expanded-cell,
+.el-table th.el-table__cell,
+.el-table tr {
+  background-color: transparent !important;
+  --el-table-bg-color: transparent !important;
+  --el-table-tr-bg-color: transparent !important;
+  --el-table-header-bg-color: transparent !important;
+  --el-table-row-hover-bg-color: rgba(0, 0, 0, 0.05) !important;
+}
+
+/* 覆盖 Element Plus 分页背景色 */
+.el-pagination button,
+.el-pagination .el-pager li {
+  background-color: transparent !important;
+}
+
+/* 覆盖 Element Plus 描述列表背景色 */
+.el-descriptions__body {
+  background-color: transparent !important;
+}

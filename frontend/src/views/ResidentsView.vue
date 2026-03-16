@@ -1,0 +1,155 @@
+<template>
+  <div class="page-card">
+    <div class="toolbar">
+      <el-input v-model="filter.keyword" placeholder="搜索姓名/身份证" style="width: 220px" @keyup.enter="load" />
+      <base-button v-if="canEdit" type="primary" @click="openDialog()">新增居民档案</base-button>
+      <base-button @click="load">刷新</base-button>
+    </div>
+    <el-table :data="list" border>
+      <el-table-column prop="archiveNo" label="档案编号" width="170" />
+      <el-table-column prop="name" label="姓名" width="120" />
+      <el-table-column prop="gender" label="性别" width="80" />
+      <el-table-column prop="birthDate" label="出生日期" width="120" />
+      <el-table-column prop="phone" label="联系方式" width="140" />
+      <el-table-column prop="occupation" label="职业" width="120" />
+      <el-table-column prop="address" label="住址" />
+      <el-table-column prop="archiveOrg" label="建档机构" width="150" />
+      <el-table-column v-if="canEdit" label="操作" width="180">
+        <template #default="{ row }">
+          <base-button size="small" type="primary" @click="openDialog(row)">编辑</base-button>
+          <base-button size="small" type="danger" @click="onDelete(row.id)">删除</base-button>
+        </template>
+      </el-table-column>
+    </el-table>
+  </div>
+
+  <el-dialog v-model="showDialog" :title="form.id ? '编辑居民档案' : '新增居民档案'" width="640px">
+    <el-form :model="form" label-width="95px">
+      <el-row :gutter="12">
+        <el-col :span="12">
+          <el-form-item label="档案编号">
+            <el-input v-model="form.archiveNo" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="姓名">
+            <el-input v-model="form.name" />
+          </el-form-item>
+        </el-col>
+      </el-row>
+      <el-row :gutter="12">
+        <el-col :span="12">
+          <el-form-item label="性别">
+            <el-select v-model="form.gender" style="width: 100%">
+              <el-option label="男" value="男" />
+              <el-option label="女" value="女" />
+            </el-select>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="出生日期">
+            <el-date-picker v-model="form.birthDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
+          </el-form-item>
+        </el-col>
+      </el-row>
+      <el-row :gutter="12">
+        <el-col :span="12">
+          <el-form-item label="身份证号">
+            <el-input v-model="form.idCard" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="联系方式">
+            <el-input v-model="form.phone" />
+          </el-form-item>
+        </el-col>
+      </el-row>
+      <el-row :gutter="12">
+        <el-col :span="12">
+          <el-form-item label="职业">
+            <el-input v-model="form.occupation" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="建档日期">
+            <el-date-picker v-model="form.archiveDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
+          </el-form-item>
+        </el-col>
+      </el-row>
+      <el-form-item label="建档机构">
+        <el-input v-model="form.archiveOrg" />
+      </el-form-item>
+      <el-form-item label="住址">
+        <el-input v-model="form.address" />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+        <el-button @click="showDialog = false">取消</el-button>
+        <el-button type="primary" @click="onSubmit">保存</el-button>
+      </template>
+  </el-dialog>
+</template>
+
+<script setup>
+import { computed, reactive, ref } from "vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import { residentApi } from "../api/modules";
+import { useAuthStore } from "../store/auth";
+
+const auth = useAuthStore();
+const canEdit = computed(() => auth.role === "ADMIN" || auth.role === "DOCTOR");
+
+const list = ref([]);
+const filter = reactive({
+  keyword: ""
+});
+const showDialog = ref(false);
+const emptyForm = () => ({
+  id: null,
+  archiveNo: "",
+  name: "",
+  gender: "",
+  birthDate: "",
+  idCard: "",
+  phone: "",
+  address: "",
+  occupation: "",
+  archiveDate: "",
+  archiveOrg: ""
+});
+const form = reactive(emptyForm());
+
+const load = async () => {
+  const res = await residentApi.list(filter);
+  list.value = res.data;
+};
+
+const openDialog = (row) => {
+  Object.assign(form, emptyForm(), row || {});
+  showDialog.value = true;
+};
+
+const onSubmit = async () => {
+  try {
+    if (form.id) {
+      await residentApi.update(form.id, form);
+    } else {
+      await residentApi.create(form);
+    }
+    ElMessage.success("保存成功");
+    showDialog.value = false;
+    load();
+  } catch (error) {
+    ElMessage.error(error.message);
+  }
+};
+
+const onDelete = async (id) => {
+  await ElMessageBox.confirm("确认删除该居民档案？", "提示", { type: "warning" });
+  await residentApi.remove(id);
+  ElMessage.success("删除成功");
+  load();
+};
+
+load();
+</script>
