@@ -8,29 +8,28 @@ export const authApi = {
 
 export const statsApi = {
   overview: () => http.get("/stats/overview"),
-  gender: () => http.get("/stats/gender-distribution"),
-  disease: () => http.get("/stats/disease-distribution")
+  disease: () => http.get("/stats/disease-distribution"),
+  gender: () => http.get("/stats/gender-distribution"), // 新增性别分布
+  riskScreening: () => http.get("/stats/risk-screening"), // 高危人群筛查
+  interventionEffect: () => http.get("/stats/intervention-effect") // 干预效果评估
 };
 
 export const residentApi = {
-  list: () => http.get("/residents"),
-  me: () => http.get("/residents/me"),
+  list: (params) => http.get("/residents", { params }),
+  me: () => http.get("/residents/me", { _silent: true }), // 静默处理未建档的 404
   create: (payload) => http.post("/residents", payload),
+  createMe: (payload) => http.post("/residents/me", payload), // 居民自助建档
+  updateMe: (payload) => http.put("/residents/me", payload), // 居民自助更新档案
   update: (id, payload) => http.put(`/residents/${id}`, payload),
   remove: (id) => http.delete(`/residents/${id}`)
 };
 
 export const measurementApi = {
   list: (residentId) => http.get("/measurements", { params: { residentId } }),
+  me: () => http.get("/measurements/me", { _silent: true }), // 静默处理未建档的 404
   create: (payload) => http.post("/measurements", payload),
-  trend: (residentId) => http.get(`/measurements/trend/${residentId}`)
-};
-
-export const followUpApi = {
-  plans: (residentId) => http.get("/followups/plans", { params: { residentId } }),
-  createPlan: (payload) => http.post("/followups/plans", payload),
-  records: (params) => http.get("/followups/records", { params }),
-  createRecord: (payload) => http.post("/followups/records", payload)
+  trend: (residentId) => http.get(`/measurements/trend/${residentId}`),
+  trendMe: () => http.get("/measurements/trend/me", { _silent: true }) // 查看个人趋势图
 };
 
 export const alertApi = {
@@ -40,42 +39,53 @@ export const alertApi = {
 
 export const medicalHistoryApi = {
   list: (residentId) => http.get("/medical-histories", { params: { residentId } }),
+  me: () => http.get("/medical-histories/me", { _silent: true }), // 我的病史/过敏史
   create: (payload) => http.post("/medical-histories", payload),
-  update: (id, payload) => http.put(`/medical-histories/${id}`, payload),
-  remove: (id) => http.delete(`/medical-histories/${id}`)
+  update: (id, payload) => http.put(`/medical-histories/${id}`, payload)
 };
 
 export const visitRecordApi = {
   list: (residentId) => http.get("/visits", { params: { residentId } }),
-  create: (payload) => http.post("/visits", payload),
-  update: (id, payload) => http.put(`/visits/${id}`, payload),
-  remove: (id) => http.delete(`/visits/${id}`)
+  create: (payload) => http.post("/visits", payload)
 };
 
 export const medicationRecordApi = {
   list: (residentId) => http.get("/medications", { params: { residentId } }),
-  create: (payload) => http.post("/medications", payload),
-  update: (id, payload) => http.put(`/medications/${id}`, payload),
-  remove: (id) => http.delete(`/medications/${id}`)
+  create: (payload) => http.post("/medications", payload)
 };
 
 export const vaccinationRecordApi = {
   list: (residentId) => http.get("/vaccinations", { params: { residentId } }),
-  create: (payload) => http.post("/vaccinations", payload),
-  update: (id, payload) => http.put(`/vaccinations/${id}`, payload),
-  remove: (id) => http.delete(`/vaccinations/${id}`)
+  create: (payload) => http.post("/vaccinations", payload)
+};
+
+export const followUpApi = {
+  plans: (residentId) => http.get("/follow-ups/plans", { params: { residentId } }),
+  records: (params) => http.get("/follow-ups/records", { params }),
+  createPlan: (payload) => http.post("/follow-ups/plans", payload),
+  createRecord: (payload) => http.post("/follow-ups/records", payload)
 };
 
 export const userApi = {
   list: (params) => http.get("/users", { params }),
-  updateRole: (id, role) => http.put(`/users/${id}/role`, null, { params: { role } }),
-  updateStatus: (id, enabled) => http.put(`/users/${id}/status`, null, { params: { enabled } }),
-  resetPassword: (id, password) => http.put(`/users/${id}/password`, password)
+  update: (id, payload) => http.put(`/users/${id}`, payload)
 };
 
 export const systemApi = {
   logs: () => http.get("/system/logs"),
-  backupGuide: () => http.get("/system/backup-guide"),
-  backup: () => http.post("/system/backup"),
-  restore: () => http.post("/system/restore")
+  stats: () => http.get("/system/stats"),
+  backups: () => http.get("/system/backups"),
+  createBackup: (remark) => http.post("/system/backups", null, { params: { remark } }),
+  restoreBackup: (id) => http.post(`/system/backups/${id}/restore`),
+  deleteBackup: (id) => http.delete(`/system/backups/${id}`)
+};
+
+export const knowledgeApi = {
+  list: (params) => http.get("/knowledge", { params }),
+  create: (payload) => http.post("/knowledge", payload)
+};
+
+export const assessmentApi = {
+  list: (residentId) => http.get("/assessments", { params: { residentId } }),
+  create: (payload) => http.post("/assessments", payload)
 };

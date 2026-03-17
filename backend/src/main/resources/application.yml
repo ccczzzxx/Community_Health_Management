@@ -1,5 +1,5 @@
 server:
-  port: 8082
+  port: 9090
 
 spring:
   datasource:
@@ -20,7 +20,7 @@ spring:
 
 jwt:
   secret: community-health-archive-system-secret-key-2026
-  expiration-ms: 86400000
+  expiration-ms: 1209600000 # 14 days (14 * 24 * 60 * 60 * 1000)
 
 logging:
   level:

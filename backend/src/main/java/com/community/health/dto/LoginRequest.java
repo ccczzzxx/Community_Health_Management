@@ -15,4 +15,6 @@ public class LoginRequest {
     private String password;
 
     private String role;
+
+    private String invitationCode;
 }

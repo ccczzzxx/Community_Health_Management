@@ -2,6 +2,8 @@ package com.community.health.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -15,6 +17,10 @@ import java.time.LocalDate;
 @Entity
 @Table(name = "resident_profiles")
 public class ResidentProfile extends BaseEntity {
+
+    @OneToOne
+    @JoinColumn(name = "user_id", unique = true)
+    private UserAccount user;
 
     @Column(nullable = false, unique = true, length = 64)
     private String archiveNo;

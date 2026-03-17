@@ -5,6 +5,8 @@ import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -16,6 +18,8 @@ import java.util.Date;
 
 @Component
 public class JwtTokenProvider {
+
+    private static final Logger logger = LoggerFactory.getLogger(JwtTokenProvider.class);
 
     @Value("${jwt.secret}")
     private String secret;
@@ -39,13 +43,17 @@ public class JwtTokenProvider {
                 .orElse("ROLE_RESIDENT");
         Date now = new Date();
         Date expiry = new Date(now.getTime() + expirationMs);
-        return Jwts.builder()
+        
+        String token = Jwts.builder()
                 .subject(username)
                 .claim("role", role)
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(key)
                 .compact();
+        
+        logger.info("Generated token for user: {}, expiry: {}", username, expiry);
+        return token;
     }
 
     public String getUsername(String token) {
@@ -57,6 +65,7 @@ public class JwtTokenProvider {
             getClaims(token);
             return true;
         } catch (JwtException | IllegalArgumentException ex) {
+            logger.error("JWT validation error: {}", ex.getMessage());
             return false;
         }
     }

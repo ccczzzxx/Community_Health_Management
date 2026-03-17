@@ -4,12 +4,14 @@ import com.community.health.common.ApiResponse;
 import com.community.health.dto.AuthResponse;
 import com.community.health.dto.LoginRequest;
 import com.community.health.dto.RegisterRequest;
+import com.community.health.model.LoginRecord;
 import com.community.health.model.UserAccount;
 import com.community.health.model.enums.Role;
+import com.community.health.repository.LoginRecordRepository;
 import com.community.health.repository.UserAccountRepository;
-import com.community.health.model.ResidentProfile;
-import com.community.health.repository.ResidentProfileRepository;
 import com.community.health.security.JwtTokenProvider;
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -29,18 +31,18 @@ import java.util.Map;
 public class AuthController {
 
     private final UserAccountRepository userAccountRepository;
-    private final ResidentProfileRepository residentProfileRepository;
+    private final LoginRecordRepository loginRecordRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider jwtTokenProvider;
 
     public AuthController(UserAccountRepository userAccountRepository,
-                          ResidentProfileRepository residentProfileRepository,
+                          LoginRecordRepository loginRecordRepository,
                           PasswordEncoder passwordEncoder,
                           AuthenticationManager authenticationManager,
                           JwtTokenProvider jwtTokenProvider) {
         this.userAccountRepository = userAccountRepository;
-        this.residentProfileRepository = residentProfileRepository;
+        this.loginRecordRepository = loginRecordRepository;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
         this.jwtTokenProvider = jwtTokenProvider;
@@ -54,6 +56,11 @@ public class AuthController {
 
         Role role = request.getRole() != null ? request.getRole() : Role.RESIDENT;
 
+        // 校验邀请码
+        if (role != Role.RESIDENT) {
+            validateInvitationCode(role.name(), request.getInvitationCode());
+        }
+
         UserAccount account = new UserAccount();
         account.setUsername(request.getUsername());
         account.setPassword(passwordEncoder.encode(request.getPassword()));
@@ -62,22 +69,20 @@ public class AuthController {
         account.setEnabled(true);
         userAccountRepository.save(account);
 
-        // 如果是居民，自动创建一条空的档案记录
-        if (role == Role.RESIDENT) {
-            ResidentProfile profile = new ResidentProfile();
-            // 以身份证号作为唯一标识
-            profile.setArchiveNo("ARCH-" + request.getUsername());
-            profile.setIdCard(request.getUsername());
-            profile.setName(request.getFullName());
-            // 其他信息待医生补充
-            residentProfileRepository.save(profile);
-        }
-
         return ApiResponse.ok("注册成功", "ok");
     }
 
     @PostMapping("/login")
-    public ApiResponse<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
+    public ApiResponse<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpServletRequest) {
+        // 先根据用户名查角色，因为登录也需要邀请码
+        UserAccount user = userAccountRepository.findByUsername(request.getUsername())
+                .orElseThrow(() -> new EntityNotFoundException("用户不存在"));
+
+        // 校验登录时的角色和邀请码
+        if (user.getRole() != Role.RESIDENT) {
+            validateInvitationCode(user.getRole().name(), request.getInvitationCode());
+        }
+
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
         );
@@ -94,8 +99,32 @@ public class AuthController {
             }
         }
 
+        // 保存登录记录
+        LoginRecord loginRecord = new LoginRecord();
+        loginRecord.setUser(user);
+        loginRecord.setLoginRole(role);
+        loginRecord.setIpAddress(httpServletRequest.getRemoteAddr());
+        loginRecordRepository.save(loginRecord);
+
         String token = jwtTokenProvider.generateToken(authentication);
         return ApiResponse.ok(new AuthResponse(token, request.getUsername(), role));
+    }
+
+    private void validateInvitationCode(String role, String code) {
+        if (code == null || code.isEmpty()) {
+            throw new IllegalArgumentException("该角色登录/注册需要邀请码");
+        }
+
+        Map<String, String> codes = Map.of(
+            "ADMIN", "ADMIN888",
+            "DOCTOR", "DOC666",
+            "PUBLIC_HEALTH_MANAGER", "PHM777"
+        );
+
+        String expected = codes.get(role);
+        if (expected != null && !expected.equals(code)) {
+            throw new IllegalArgumentException("邀请码不正确");
+        }
     }
 
     @GetMapping("/me")

@@ -154,6 +154,32 @@ CREATE TABLE IF NOT EXISTS operation_logs (
     ip_address VARCHAR(80)
 );
 
+CREATE TABLE IF NOT EXISTS health_assessments (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    resident_id BIGINT NOT NULL,
+    doctor_id BIGINT NOT NULL,
+    assessment_date DATETIME NOT NULL,
+    health_score INT,
+    health_level VARCHAR(20),
+    evaluation VARCHAR(1000),
+    guidance VARCHAR(1000),
+    doctor_name VARCHAR(50)
+);
+
+CREATE TABLE IF NOT EXISTS backup_records (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    file_name VARCHAR(100) NOT NULL,
+    file_path VARCHAR(255),
+    file_size BIGINT NOT NULL,
+    status VARCHAR(20),
+    operator VARCHAR(50),
+    remark VARCHAR(255)
+);
+
 ALTER TABLE medical_histories ADD INDEX idx_medical_resident (resident_id);
 ALTER TABLE health_measurements ADD INDEX idx_measure_resident (resident_id);
 ALTER TABLE visit_records ADD INDEX idx_visit_resident (resident_id);
@@ -162,3 +188,5 @@ ALTER TABLE vaccination_records ADD INDEX idx_vaccine_resident (resident_id);
 ALTER TABLE follow_up_plans ADD INDEX idx_plan_resident (resident_id);
 ALTER TABLE follow_up_records ADD INDEX idx_record_resident (resident_id);
 ALTER TABLE alert_records ADD INDEX idx_alert_resident (resident_id);
+ALTER TABLE health_assessments ADD INDEX idx_assessment_resident (resident_id);
+ALTER TABLE backup_records ADD INDEX idx_backup_created (created_at);

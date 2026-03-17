@@ -1,112 +1,151 @@
 <template>
-  <div class="page-card">
-    <div class="toolbar">
-      <el-select v-model="selectedResidentId" placeholder="选择居民" clearable style="width: 220px" @change="onResidentChange">
-        <el-option v-for="item in residents" :key="item.id" :label="`${item.name} (${item.archiveNo})`" :value="item.id" />
-      </el-select>
-      <base-button v-if="canEdit" type="primary" @click="showDialog = true">新增检测记录</base-button>
-      <base-button @click="load">刷新</base-button>
-    </div>
-
-    <el-table :data="list" border>
-      <el-table-column prop="measuredAt" label="测量时间" width="170" />
-      <el-table-column prop="location" label="地点" width="120" />
-      <el-table-column prop="systolicBp" label="收缩压" width="95" />
-      <el-table-column prop="diastolicBp" label="舒张压" width="95" />
-      <el-table-column prop="bloodSugar" label="血糖" width="95" />
-      <el-table-column prop="bloodLipid" label="血脂" width="95" />
-      <el-table-column prop="heartRate" label="心率" width="90" />
-      <el-table-column prop="sourceType" label="来源" width="90" />
-      <el-table-column label="预警" width="90">
-        <template #default="{ row }">
-          <el-tag :type="row.alertFlag ? 'danger' : 'success'">{{ row.alertFlag ? "异常" : "正常" }}</el-tag>
-        </template>
-      </el-table-column>
-    </el-table>
-  </div>
-
-  <div class="page-card" v-if="selectedResidentId">
-    <h3>最近20次血压与血糖趋势</h3>
-    <div ref="chartRef" class="chart"></div>
-  </div>
-
-  <el-dialog v-model="showDialog" title="新增健康检测记录" width="620px">
-    <el-form :model="form" label-width="110px">
-      <el-form-item label="居民">
-        <el-select v-model="form.residentId" style="width: 100%">
-          <el-option v-for="item in residents" :key="item.id" :label="`${item.name} (${item.archiveNo})`" :value="item.id" />
-        </el-select>
-      </el-form-item>
-      <el-row :gutter="12">
-        <el-col :span="12">
-          <el-form-item label="测量时间">
-            <el-date-picker v-model="form.measuredAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" style="width: 100%" />
-          </el-form-item>
-        </el-col>
-        <el-col :span="12">
-          <el-form-item label="测量地点">
-            <el-input v-model="form.location" />
-          </el-form-item>
-        </el-col>
-      </el-row>
-      <el-row :gutter="12">
-        <el-col :span="12">
-          <el-form-item label="收缩压">
-            <el-input-number v-model="form.systolicBp" :min="40" :max="250" style="width: 100%" />
-          </el-form-item>
-        </el-col>
-        <el-col :span="12">
-          <el-form-item label="舒张压">
-            <el-input-number v-model="form.diastolicBp" :min="30" :max="180" style="width: 100%" />
-          </el-form-item>
-        </el-col>
-      </el-row>
-      <el-row :gutter="12">
-        <el-col :span="12">
-          <el-form-item label="血糖">
-            <el-input-number v-model="form.bloodSugar" :step="0.1" :precision="1" :min="1" :max="40" style="width: 100%" />
-          </el-form-item>
-        </el-col>
-        <el-col :span="12">
-          <el-form-item label="血脂">
-            <el-input-number v-model="form.bloodLipid" :step="0.1" :precision="1" :min="1" :max="20" style="width: 100%" />
-          </el-form-item>
-        </el-col>
-      </el-row>
-      <el-form-item label="心率">
-        <el-input-number v-model="form.heartRate" :min="30" :max="220" style="width: 100%" />
-      </el-form-item>
-    </el-form>
-    <template #footer>
-        <el-button @click="showDialog = false">取消</el-button>
-        <el-button type="primary" @click="onSubmit">保存</el-button>
+  <div class="measurements-container animate-fade-in" v-loading="loading">
+    <el-card class="page-card mb-20">
+      <template #header>
+        <div class="card-header">
+          <div class="header-left">
+            <el-icon class="header-icon"><Monitor /></el-icon>
+            <span class="title">健康检测记录</span>
+          </div>
+          <div class="header-right">
+            <el-select v-model="selectedResidentId" placeholder="选择居民查看" clearable style="width: 220px; margin-right: 12px" @change="onResidentChange">
+              <el-option v-for="item in residents" :key="item.id" :label="`${item.name} (${item.archiveNo})`" :value="item.id" />
+            </el-select>
+            <el-button v-if="canEdit" type="primary" @click="showDialog = true">
+              <el-icon><Plus /></el-icon> 新增检测
+            </el-button>
+          </div>
+        </div>
       </template>
-  </el-dialog>
+
+      <el-table :data="list" border stripe>
+        <el-table-column prop="measuredAt" label="测量时间" width="170" align="center" />
+        <el-table-column prop="location" label="地点" width="120" show-overflow-tooltip />
+        <el-table-column prop="systolicBp" label="收缩压" width="95" align="center" />
+        <el-table-column prop="diastolicBp" label="舒张压" width="95" align="center" />
+        <el-table-column prop="bloodSugar" label="血糖" width="95" align="center">
+          <template #default="{ row }">
+            <span :class="{'text-danger': row.bloodSugar > 7.0}">{{ row.bloodSugar }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="bloodLipid" label="血脂" width="95" align="center" />
+        <el-table-column prop="heartRate" label="心率" width="90" align="center" />
+        <el-table-column prop="sourceType" label="来源" width="90" align="center">
+          <template #default="{ row }">
+            <el-tag size="small" :type="row.sourceType === 'MANUAL' ? 'info' : 'success'">
+              {{ row.sourceType === 'MANUAL' ? '手动' : '同步' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="90" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.alertFlag ? 'danger' : 'success'" effect="dark">
+              {{ row.alertFlag ? "异常" : "正常" }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <template #empty>
+          <el-empty description="暂无检测记录" :image-size="100" />
+        </template>
+      </el-table>
+    </el-card>
+
+    <el-card class="page-card" v-if="selectedResidentId">
+      <template #header>
+        <div class="card-header">
+          <span class="title">检测趋势图 (最近20次)</span>
+        </div>
+      </template>
+      <div ref="chartRef" class="chart-box"></div>
+    </el-card>
+
+    <!-- 新增弹窗 -->
+    <el-dialog v-model="showDialog" title="录入健康检测数据" width="580px" class="custom-dialog">
+      <el-form :model="form" label-position="top" class="p-20">
+        <el-form-item label="居民对象">
+          <el-select v-model="form.residentId" style="width: 100%" filterable placeholder="请选择居民">
+            <el-option v-for="item in residents" :key="item.id" :label="`${item.name} (${item.archiveNo})`" :value="item.id" />
+          </el-select>
+        </el-form-item>
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="测量时间">
+              <el-date-picker v-model="form.measuredAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="测量地点">
+              <el-input v-model="form.location" placeholder="如：家庭、社区中心" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-divider content-position="left">体征数据</el-divider>
+        <el-row :gutter="20">
+          <el-col :span="8">
+            <el-form-item label="收缩压 (mmHg)">
+              <el-input-number v-model="form.systolicBp" :min="40" :max="250" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="舒张压 (mmHg)">
+              <el-input-number v-model="form.diastolicBp" :min="30" :max="180" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="心率 (次/分)">
+              <el-input-number v-model="form.heartRate" :min="30" :max="220" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="血糖 (mmol/L)">
+              <el-input-number v-model="form.bloodSugar" :step="0.1" :precision="1" :min="1" :max="40" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="血脂 (mmol/L)">
+              <el-input-number v-model="form.bloodLipid" :step="0.1" :precision="1" :min="1" :max="20" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+      </el-form>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="showDialog = false">取消</el-button>
+          <el-button type="primary" :loading="submitting" @click="onSubmit">保存记录</el-button>
+        </div>
+      </template>
+    </el-dialog>
+  </div>
 </template>
 
 <script setup>
 import * as echarts from "echarts";
-import { computed, nextTick, onBeforeUnmount, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
+import { Monitor, Plus } from "@element-plus/icons-vue";
 import { measurementApi, residentApi } from "../api/modules";
 import { useAuthStore } from "../store/auth";
 
 const auth = useAuthStore();
 const canEdit = computed(() => auth.role === "ADMIN" || auth.role === "DOCTOR");
 
+const loading = ref(false);
+const submitting = ref(false);
 const residents = ref([]);
 const selectedResidentId = ref();
 const list = ref([]);
 const showDialog = ref(false);
 const form = ref({
   residentId: null,
-  measuredAt: "",
-  location: "",
-  systolicBp: null,
-  diastolicBp: null,
-  bloodSugar: null,
-  bloodLipid: null,
-  heartRate: null,
+  measuredAt: new Date().toISOString().slice(0, 19),
+  location: "社区卫生站",
+  systolicBp: 120,
+  diastolicBp: 80,
+  bloodSugar: 5.0,
+  bloodLipid: 1.5,
+  heartRate: 75,
   sourceType: "MANUAL"
 });
 
@@ -114,34 +153,57 @@ const chartRef = ref();
 let chart;
 
 const loadResidents = async () => {
-  const res = await residentApi.list();
-  residents.value = res.data;
+  try {
+    const res = await residentApi.list();
+    residents.value = res.data || [];
+  } catch (e) {
+    console.error("加载居民列表失败", e);
+  }
 };
 
 const load = async () => {
-  const res = await measurementApi.list(selectedResidentId.value);
-  list.value = res.data;
+  if (!selectedResidentId.value) {
+    list.value = [];
+    return;
+  }
+  loading.value = true;
+  try {
+    const res = await measurementApi.list(selectedResidentId.value);
+    list.value = res.data || [];
+  } catch (e) {
+    console.error("加载记录失败", e);
+  } finally {
+    loading.value = false;
+  }
 };
 
 const renderTrend = async () => {
   if (!selectedResidentId.value) return;
-  const res = await measurementApi.trend(selectedResidentId.value);
-  const data = res.data;
-  await nextTick();
-  if (!chartRef.value) return;
-  chart?.dispose();
-  chart = echarts.init(chartRef.value);
-  chart.setOption({
-    tooltip: { trigger: "axis" },
-    legend: { data: ["收缩压", "舒张压", "血糖"] },
-    xAxis: { type: "category", data: data.map((i) => i.measuredAt?.slice(5, 16)) },
-    yAxis: { type: "value" },
-    series: [
-      { name: "收缩压", type: "line", smooth: true, data: data.map((i) => i.systolicBp) },
-      { name: "舒张压", type: "line", smooth: true, data: data.map((i) => i.diastolicBp) },
-      { name: "血糖", type: "line", smooth: true, data: data.map((i) => i.bloodSugar) }
-    ]
-  });
+  try {
+    const res = await measurementApi.trend(selectedResidentId.value);
+    const data = res.data || [];
+    if (data.length === 0) return;
+
+    await nextTick();
+    if (!chartRef.value) return;
+    chart?.dispose();
+    chart = echarts.init(chartRef.value);
+    chart.setOption({
+      tooltip: { trigger: "axis" },
+      legend: { data: ["收缩压", "舒张压", "血糖"], bottom: 0 },
+      grid: { left: "3%", right: "4%", bottom: "10%", containLabel: true },
+      xAxis: { type: "category", boundaryGap: false, data: data.map((i) => i.measuredAt?.slice(5, 16)) },
+      yAxis: { type: "value" },
+      color: ["#1aa094", "#2f4056", "#ef4444"],
+      series: [
+        { name: "收缩压", type: "line", smooth: true, data: data.map((i) => i.systolicBp) },
+        { name: "舒张压", type: "line", smooth: true, data: data.map((i) => i.diastolicBp) },
+        { name: "血糖", type: "line", smooth: true, data: data.map((i) => i.bloodSugar) }
+      ]
+    });
+  } catch (e) {
+    console.error("加载趋势图失败", e);
+  }
 };
 
 const onResidentChange = async () => {
@@ -150,32 +212,102 @@ const onResidentChange = async () => {
 };
 
 const onSubmit = async () => {
+  submitting.value = true;
   try {
     await measurementApi.create(form.value);
-    ElMessage.success("保存成功");
+    ElMessage.success("测量记录已保存");
     showDialog.value = false;
-    form.value = {
-      residentId: null,
-      measuredAt: "",
-      location: "",
-      systolicBp: null,
-      diastolicBp: null,
-      bloodSugar: null,
-      bloodLipid: null,
-      heartRate: null,
-      sourceType: "MANUAL"
-    };
+    // 重置表单逻辑
     await load();
     await renderTrend();
   } catch (error) {
-    ElMessage.error(error.message);
+    // 拦截器处理
+  } finally {
+    submitting.value = false;
   }
 };
 
-loadResidents();
-load();
+onMounted(() => {
+  loadResidents();
+});
 
 onBeforeUnmount(() => {
   chart?.dispose();
 });
 </script>
+
+<style scoped>
+.measurements-container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.page-card {
+  border-radius: 12px;
+  border: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.mb-20 { margin-bottom: 20px; }
+.p-20 { padding: 20px; }
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.header-icon {
+  font-size: 20px;
+  color: #1aa094;
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #2f4056;
+}
+
+.chart-box {
+  height: 400px;
+  width: 100%;
+}
+
+.text-danger {
+  color: #ef4444;
+  font-weight: bold;
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.4s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 0 20px 20px;
+}
+
+.custom-dialog :deep(.el-dialog__header) {
+  border-bottom: 1px solid #f1f5f9;
+  margin-right: 0;
+  padding: 20px 24px;
+}
+
+.custom-dialog :deep(.el-dialog__title) {
+  font-weight: 700;
+  color: #2f4056;
+}
+</style>

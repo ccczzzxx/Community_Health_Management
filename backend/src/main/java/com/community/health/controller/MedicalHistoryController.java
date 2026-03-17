@@ -3,10 +3,16 @@ package com.community.health.controller;
 import com.community.health.audit.AuditLog;
 import com.community.health.common.ApiResponse;
 import com.community.health.model.MedicalHistory;
+import com.community.health.model.ResidentProfile;
+import com.community.health.model.UserAccount;
 import com.community.health.repository.MedicalHistoryRepository;
+import com.community.health.repository.ResidentProfileRepository;
+import com.community.health.repository.UserAccountRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,9 +30,15 @@ import java.util.List;
 public class MedicalHistoryController {
 
     private final MedicalHistoryRepository medicalHistoryRepository;
+    private final ResidentProfileRepository residentProfileRepository;
+    private final UserAccountRepository userAccountRepository;
 
-    public MedicalHistoryController(MedicalHistoryRepository medicalHistoryRepository) {
+    public MedicalHistoryController(MedicalHistoryRepository medicalHistoryRepository,
+                                    ResidentProfileRepository residentProfileRepository,
+                                    UserAccountRepository userAccountRepository) {
         this.medicalHistoryRepository = medicalHistoryRepository;
+        this.residentProfileRepository = residentProfileRepository;
+        this.userAccountRepository = userAccountRepository;
     }
 
     @GetMapping
@@ -37,10 +49,29 @@ public class MedicalHistoryController {
         return ApiResponse.ok(list);
     }
 
+    @GetMapping("/me")
+    @PreAuthorize("hasRole('RESIDENT')")
+    public ApiResponse<List<MedicalHistory>> myMedicalHistory() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        UserAccount user = userAccountRepository.findByUsername(auth.getName())
+                .orElseThrow(() -> new EntityNotFoundException("用户不存在"));
+        ResidentProfile profile = residentProfileRepository.findByUser(user)
+                .orElseThrow(() -> new EntityNotFoundException("未找到您的健康档案"));
+        
+        return ApiResponse.ok(medicalHistoryRepository.findByResidentIdOrderByCreatedAtDesc(profile.getId()));
+    }
+
     @PostMapping
-    @PreAuthorize("hasAnyRole('DOCTOR','ADMIN')")
+    @PreAuthorize("hasAnyRole('DOCTOR','ADMIN','RESIDENT')")
     @AuditLog(module = "健康信息", action = "创建病史")
     public ApiResponse<MedicalHistory> create(@RequestBody MedicalHistory request) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        // 如果是居民，强制设置为其本人的 residentId
+        if (auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_RESIDENT"))) {
+            UserAccount user = userAccountRepository.findByUsername(auth.getName()).orElseThrow();
+            ResidentProfile profile = residentProfileRepository.findByUser(user).orElseThrow();
+            request.setResidentId(profile.getId());
+        }
         return ApiResponse.ok("创建成功", medicalHistoryRepository.save(request));
     }
 

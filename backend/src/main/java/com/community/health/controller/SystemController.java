@@ -3,13 +3,13 @@ package com.community.health.controller;
 import com.community.health.common.ApiResponse;
 import com.community.health.model.OperationLog;
 import com.community.health.repository.OperationLogRepository;
+import com.community.health.repository.UserAccountRepository;
+import com.community.health.repository.BackupRecordRepository;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -18,9 +18,29 @@ import java.util.Map;
 public class SystemController {
 
     private final OperationLogRepository operationLogRepository;
+    private final UserAccountRepository userAccountRepository;
+    private final BackupRecordRepository backupRecordRepository;
 
-    public SystemController(OperationLogRepository operationLogRepository) {
+    public SystemController(OperationLogRepository operationLogRepository, 
+                            UserAccountRepository userAccountRepository,
+                            BackupRecordRepository backupRecordRepository) {
         this.operationLogRepository = operationLogRepository;
+        this.userAccountRepository = userAccountRepository;
+        this.backupRecordRepository = backupRecordRepository;
+    }
+
+    @GetMapping("/stats")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<Map<String, Object>> systemStats() {
+        Map<String, Object> stats = new HashMap<>();
+        stats.put("totalUsers", userAccountRepository.count());
+        stats.put("totalLogs", operationLogRepository.count());
+        stats.put("totalBackups", backupRecordRepository.count());
+        stats.put("dbSize", "2.4 MB"); // 模拟值
+        stats.put("uptime", "42 天 15 小时"); // 模拟值
+        stats.put("cpuUsage", "12%"); // 模拟值
+        stats.put("memoryUsage", "456 MB / 2048 MB"); // 模拟值
+        return ApiResponse.ok(stats);
     }
 
     @GetMapping("/logs")

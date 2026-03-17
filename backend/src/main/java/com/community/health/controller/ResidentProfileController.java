@@ -2,9 +2,13 @@ package com.community.health.controller;
 
 import com.community.health.audit.AuditLog;
 import com.community.health.common.ApiResponse;
+import com.community.health.dto.ResidentProfileCreateRequest;
 import com.community.health.model.ResidentProfile;
+import com.community.health.model.UserAccount;
 import com.community.health.repository.ResidentProfileRepository;
+import com.community.health.repository.UserAccountRepository;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.validation.Valid;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -26,9 +30,12 @@ import java.util.List;
 public class ResidentProfileController {
 
     private final ResidentProfileRepository residentProfileRepository;
+    private final UserAccountRepository userAccountRepository;
 
-    public ResidentProfileController(ResidentProfileRepository residentProfileRepository) {
+    public ResidentProfileController(ResidentProfileRepository residentProfileRepository,
+                                     UserAccountRepository userAccountRepository) {
         this.residentProfileRepository = residentProfileRepository;
+        this.userAccountRepository = userAccountRepository;
     }
 
     @GetMapping
@@ -59,12 +66,105 @@ public class ResidentProfileController {
             });
     }
 
+    @PostMapping("/me")
+    @PreAuthorize("hasRole('RESIDENT')")
+    @AuditLog(module = "居民档案", action = "自助创建")
+    public ApiResponse<ResidentProfile> createMyProfile(@Valid @RequestBody ResidentProfileCreateRequest request) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        UserAccount user = userAccountRepository.findByUsername(auth.getName())
+                .orElseThrow(() -> new EntityNotFoundException("用户不存在"));
+
+        // 1. 检查当前用户是否已经关联了档案
+        if (residentProfileRepository.findByUser(user).isPresent()) {
+            throw new IllegalArgumentException("您的档案已存在，请勿重复创建");
+        }
+
+        // 2. 检查该身份证号是否已经有档案存在 (防止不同账号使用同一身份证)
+        if (residentProfileRepository.findByIdCard(user.getUsername()).isPresent()) {
+            throw new IllegalArgumentException("该身份证号对应的档案已存在");
+        }
+
+        ResidentProfile profile = new ResidentProfile();
+        profile.setUser(user);
+        profile.setArchiveNo("ARCH-" + user.getUsername());
+        
+        // 姓名逻辑：如果用户账户中的真实姓名不为空，则直接使用；否则使用输入的姓名
+        String name = (user.getFullName() != null && !user.getFullName().isBlank()) 
+                      ? user.getFullName() 
+                      : request.getName();
+        
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("姓名不能为空");
+        }
+        
+        profile.setName(name);
+        profile.setGender(request.getGender());
+        profile.setBirthDate(request.getBirthDate());
+        profile.setIdCard(user.getUsername()); // 强制使用账号的用户名作为身份证号
+        profile.setAddress(request.getAddress());
+        profile.setOccupation(request.getOccupation());
+        profile.setArchiveDate(request.getArchiveDate() != null ? request.getArchiveDate() : LocalDate.now());
+        profile.setArchiveOrg(request.getArchiveOrg());
+
+        return ApiResponse.ok("档案创建成功", residentProfileRepository.save(profile));
+    }
+
+    @PutMapping("/me")
+    @PreAuthorize("hasRole('RESIDENT')")
+    @AuditLog(module = "居民档案", action = "自助更新")
+    public ApiResponse<ResidentProfile> updateMyProfile(@Valid @RequestBody ResidentProfileCreateRequest request) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        UserAccount user = userAccountRepository.findByUsername(auth.getName())
+                .orElseThrow(() -> new EntityNotFoundException("用户不存在"));
+
+        ResidentProfile profile = residentProfileRepository.findByUser(user)
+                .orElseThrow(() -> new EntityNotFoundException("未找到您的健康档案，请先建立档案"));
+
+        // 姓名逻辑：如果用户账户中的真实姓名不为空，则不可通过此接口修改姓名
+        if (user.getFullName() == null || user.getFullName().isBlank()) {
+            if (request.getName() != null && !request.getName().isBlank()) {
+                profile.setName(request.getName());
+            }
+        }
+        
+        profile.setGender(request.getGender());
+        profile.setBirthDate(request.getBirthDate());
+        profile.setAddress(request.getAddress());
+        profile.setOccupation(request.getOccupation());
+        if (request.getArchiveDate() != null) {
+            profile.setArchiveDate(request.getArchiveDate());
+        }
+        if (request.getArchiveOrg() != null) {
+            profile.setArchiveOrg(request.getArchiveOrg());
+        }
+
+        return ApiResponse.ok("档案更新成功", residentProfileRepository.save(profile));
+    }
+
     @PostMapping
     @PreAuthorize("hasAnyRole('DOCTOR','ADMIN')")
     @AuditLog(module = "居民档案", action = "创建")
     public ApiResponse<ResidentProfile> create(@RequestBody ResidentProfile residentProfile) {
+        // 1. 检查身份证号是否已存在
+        if (residentProfile.getIdCard() != null && !residentProfile.getIdCard().isBlank()) {
+            if (residentProfileRepository.findByIdCard(residentProfile.getIdCard()).isPresent()) {
+                throw new IllegalArgumentException("该身份证号对应的档案已存在");
+            }
+        } else {
+             throw new IllegalArgumentException("身份证号不能为空");
+        }
+
+        // 2. 检查关联的用户是否已有关联档案
+        if (residentProfile.getUser() != null && residentProfile.getUser().getId() != null) {
+            UserAccount user = userAccountRepository.findById(residentProfile.getUser().getId())
+                    .orElseThrow(() -> new EntityNotFoundException("关联的用户不存在"));
+            if (residentProfileRepository.findByUser(user).isPresent()) {
+                throw new IllegalArgumentException("该用户已有关联的健康档案");
+            }
+        }
+
         if (residentProfile.getArchiveNo() == null || residentProfile.getArchiveNo().isBlank()) {
-            residentProfile.setArchiveNo("ARC" + System.currentTimeMillis());
+            residentProfile.setArchiveNo("ARCH-" + residentProfile.getIdCard());
         }
         if (residentProfile.getArchiveDate() == null) {
             residentProfile.setArchiveDate(LocalDate.now());
