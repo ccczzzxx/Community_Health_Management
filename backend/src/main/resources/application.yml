@@ -1,5 +1,5 @@
 server:
-  port: 9090
+  port: 8081
 
 spring:
   datasource:
@@ -25,3 +25,8 @@ jwt:
 logging:
   level:
     org.springframework.security: INFO
+
+backup:
+  directory: ./backups
+  auto:
+    enabled: true  # 是否启用自动备份

@@ -42,6 +42,7 @@
             {{ formatLevel(row.healthLevel) }}
           </template>
         </el-table-column>
+        <el-table-column prop="diseaseType" label="常见病症" width="140" />
         <el-table-column prop="evaluation" label="评估结论" show-overflow-tooltip />
         <el-table-column prop="guidance" label="指导建议" show-overflow-tooltip />
         <el-table-column prop="doctorName" label="评估人" width="120" />
@@ -68,6 +69,11 @@
             </el-form-item>
           </el-col>
         </el-row>
+        <el-form-item label="常见病症">
+          <el-select v-model="form.diseaseType" style="width: 100%" placeholder="请选择病症类型">
+            <el-option v-for="item in diseaseOptions" :key="item" :label="item" :value="item" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="综合评估结论">
           <el-input v-model="form.evaluation" type="textarea" :rows="3" placeholder="请对居民的整体健康状况进行评价..." />
         </el-form-item>
@@ -91,6 +97,7 @@ import { ElMessage } from "element-plus";
 import { Monitor, Plus } from "@element-plus/icons-vue";
 import { residentApi, assessmentApi } from "../api/modules";
 import { useAuthStore } from "../store/auth";
+import { formatFriendlyDateTime } from "../utils/datetime";
 
 const auth = useAuthStore();
 const loading = ref(false);
@@ -106,21 +113,13 @@ const form = ref({
   doctorName: auth.username,
   healthScore: 80,
   healthLevel: "GOOD",
+  diseaseType: "高血压",
   evaluation: "",
   guidance: ""
 });
+const diseaseOptions = ["高血压", "糖尿病", "冠心病", "慢性支气管炎", "哮喘", "其他"];
 
-const formatDateTime = (dateStr) => {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  const h = String(date.getHours()).padStart(2, "0");
-  const min = String(date.getMinutes()).padStart(2, "0");
-  const s = String(date.getSeconds()).padStart(2, "0");
-  return `${y}-${m}-${d} ${h}:${min}:${s}`;
-};
+const formatDateTime = (dateStr) => formatFriendlyDateTime(dateStr);
 
 const getScoreTag = (score) => {
   if (score >= 90) return "success";
@@ -136,7 +135,7 @@ const formatLevel = (level) => {
 
 const loadResidents = async () => {
   try {
-    const res = await residentApi.list();
+    const res = await residentApi.list({}); // 确保传入空对象获取全部
     residents.value = res.data || [];
   } catch (e) { console.error(e); }
 };
@@ -188,6 +187,7 @@ onMounted(() => {
 .mb-20 { margin-bottom: 20px; }
 .p-20 { padding: 20px; }
 .page-card { border-radius: 12px; border: none; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); }
+.page-card:hover { transform: none !important; }
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 .header-left { display: flex; align-items: center; gap: 10px; }
 .header-icon { font-size: 20px; color: #1aa094; }

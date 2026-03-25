@@ -1,5 +1,6 @@
 package com.community.health.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
@@ -19,6 +20,7 @@ import java.time.LocalDate;
 public class ResidentProfile extends BaseEntity {
 
     @OneToOne
+    @JsonIgnore
     @JoinColumn(name = "user_id", unique = true)
     private UserAccount user;
 

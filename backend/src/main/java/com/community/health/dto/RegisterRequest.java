@@ -15,8 +15,6 @@ public class RegisterRequest {
     @NotBlank(message = "密码不能为空")
     private String password;
 
-    private String fullName;
-
     private Role role;
 
     private String invitationCode;

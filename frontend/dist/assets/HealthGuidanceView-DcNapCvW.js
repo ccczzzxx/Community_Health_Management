@@ -1,1 +1,0 @@
-import{P as e}from"./PlaceholderView-CuKmyXrV.js";import{o as t,i as a}from"./index-CGrxgdo4.js";const _={__name:"HealthGuidanceView",setup(o){return(r,c)=>(t(),a(e,{title:"健康指导"}))}};export{_ as default};

@@ -1,3 +1,4 @@
+<!--预警页面-->
 <template>
   <div class="alerts-view">
     <el-alert
@@ -9,21 +10,38 @@
     />
     <div class="page-card">
     <div class="toolbar">
-      <el-select v-model="status" placeholder="状态筛选" clearable style="width: 180px" @change="load">
-        <el-option label="NEW" value="NEW" />
-        <el-option label="PROCESSING" value="PROCESSING" />
-        <el-option label="DONE" value="DONE" />
+      <el-select v-model="status" placeholder="状态筛选" style="width: 180px" @change="load">
+        <el-option label="全部状态" value="" />
+        <el-option label="待处理" value="NEW" />
+        <el-option label="处理中" value="PROCESSING" />
+        <el-option label="已完成" value="DONE" />
       </el-select>
-      <base-button @click="load">刷新</base-button>
+      <el-button type="primary" @click="load">查询</el-button>
     </div>
 
-    <el-table :data="list" border>
-      <el-table-column prop="id" label="ID" width="70" />
-      <el-table-column prop="residentId" label="居民ID" width="90" />
-      <el-table-column prop="alertType" label="预警类型" width="140" />
-      <el-table-column prop="level" label="级别" width="90" />
-      <el-table-column prop="message" label="内容" />
-      <el-table-column prop="status" label="状态" width="110" />
+    <el-table :data="list" border stripe>
+      <el-table-column prop="id" label="ID" width="70" align="center" />
+      <el-table-column prop="residentName" label="居民姓名" width="120" align="center" />
+      <el-table-column label="预警类型" width="140" align="center">
+        <template #default="{ row }">
+          {{ formatAlertType(row.alertType) }}
+        </template>
+      </el-table-column>
+      <el-table-column prop="level" label="预警级别" width="100" align="center">
+        <template #default="{ row }">
+          <el-tag :type="row.level === 'HIGH' ? 'danger' : (row.level === 'MEDIUM' ? 'warning' : 'info')">
+            {{ row.level === 'HIGH' ? '高风险' : (row.level === 'MEDIUM' ? '中风险' : '低风险') }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column prop="message" label="预警详情" show-overflow-tooltip />
+      <el-table-column prop="status" label="当前状态" width="110" align="center">
+        <template #default="{ row }">
+          <el-tag :type="getStatusType(row.status)" effect="plain">
+            {{ getStatusLabel(row.status) }}
+          </el-tag>
+        </template>
+      </el-table-column>
       <el-table-column label="创建时间" width="180" align="center">
         <template #default="{ row }">
           {{ formatDateTime(row.createdAt) }}
@@ -41,27 +59,54 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
+import { computed, ref, onMounted } from "vue";
 import { ElMessage } from "element-plus";
-import { alertApi } from "../api/modules";
+import { alertApi, residentApi } from "../api/modules";
 import { useAuthStore } from "../store/auth";
+import { formatFriendlyDateTime } from "../utils/datetime";
 
 const auth = useAuthStore();
 const canEdit = computed(() => auth.role === "ADMIN" || auth.role === "DOCTOR");
 
 const list = ref([]);
-const status = ref("");
+const residents = ref([]);
+const status = ref(""); // 默认全选
 
-const formatDateTime = (dateStr) => {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  const h = String(date.getHours()).padStart(2, "0");
-  const min = String(date.getMinutes()).padStart(2, "0");
-  const s = String(date.getSeconds()).padStart(2, "0");
-  return `${y}-${m}-${d} ${h}:${min}:${s}`;
+const getStatusLabel = (s) => {
+  const labels = {
+    'NEW': '待处理',
+    'PROCESSING': '处理中',
+    'DONE': '已处理'
+  };
+  return labels[s] || s;
+};
+
+const getStatusType = (s) => {
+  const types = {
+    'NEW': 'danger',
+    'PROCESSING': 'warning',
+    'DONE': 'success'
+  };
+  return types[s] || 'info';
+};
+
+const formatAlertType = (type) => {
+  const map = {
+    HEALTH_METRIC: "健康指标预警",
+    FOLLOW_UP: "随访提醒"
+  };
+  return map[type] || "其他预警";
+};
+
+const formatDateTime = (dateStr) => formatFriendlyDateTime(dateStr);
+
+const loadResidents = async () => {
+  try {
+    const res = await residentApi.list({});
+    residents.value = res.data || [];
+  } catch (e) {
+    console.error("加载居民失败", e);
+  }
 };
 
 const load = async () => {
@@ -69,7 +114,13 @@ const load = async () => {
     const params = {};
     if (status.value) params.status = status.value;
     const res = await alertApi.list(params);
-    list.value = res.data || [];
+    list.value = (res.data || []).map(alert => {
+      const resi = residents.value.find(r => r.id === alert.residentId);
+      return {
+        ...alert,
+        residentName: resi ? resi.name : `居民ID:${alert.residentId}`
+      };
+    });
   } catch (error) {
     console.error("加载预警列表失败:", error);
     ElMessage.error(error.message || "获取预警列表失败");
@@ -86,7 +137,10 @@ const setStatus = async (row, targetStatus) => {
   }
 };
 
-load();
+onMounted(async () => {
+  await loadResidents();
+  load();
+});
 </script>
 
 <style scoped>

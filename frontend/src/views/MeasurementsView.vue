@@ -11,25 +11,46 @@
             <el-select v-model="selectedResidentId" placeholder="选择居民查看" clearable style="width: 220px; margin-right: 12px" @change="onResidentChange">
               <el-option v-for="item in residents" :key="item.id" :label="`${item.name} (${item.archiveNo})`" :value="item.id" />
             </el-select>
-            <el-button v-if="canEdit" type="primary" @click="showDialog = true">
+            <el-button v-if="canEdit" type="primary" @click="openAddDialog">
               <el-icon><Plus /></el-icon> 新增检测
             </el-button>
           </div>
         </div>
       </template>
 
-      <el-table :data="list" border stripe>
-        <el-table-column prop="measuredAt" label="测量时间" width="170" align="center" />
-        <el-table-column prop="location" label="地点" width="120" show-overflow-tooltip />
-        <el-table-column prop="systolicBp" label="收缩压" width="95" align="center" />
-        <el-table-column prop="diastolicBp" label="舒张压" width="95" align="center" />
-        <el-table-column prop="bloodSugar" label="血糖" width="95" align="center">
+      <el-table :data="list" border stripe v-loading="loading">
+        <el-table-column prop="residentName" label="居民姓名" width="120" align="center" v-if="!selectedResidentId" />
+        <el-table-column label="测量时间" width="170" align="center">
           <template #default="{ row }">
-            <span :class="{'text-danger': row.bloodSugar > 7.0}">{{ row.bloodSugar }}</span>
+            {{ formatFriendlyDateTime(row.measuredAt) }}
           </template>
         </el-table-column>
-        <el-table-column prop="bloodLipid" label="血脂" width="95" align="center" />
-        <el-table-column prop="heartRate" label="心率" width="90" align="center" />
+        <el-table-column prop="location" label="地点" width="120" show-overflow-tooltip />
+        <el-table-column prop="systolicBp" label="收缩压" width="110" align="center">
+          <template #default="{ row }">
+            <span :class="{'text-danger font-bold': row.systolicBp > 140 || row.systolicBp < 90}">{{ row.systolicBp }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="diastolicBp" label="舒张压" width="110" align="center">
+          <template #default="{ row }">
+            <span :class="{'text-danger font-bold': row.diastolicBp > 90 || row.diastolicBp < 60}">{{ row.diastolicBp }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="bloodSugar" label="血糖" width="110" align="center">
+          <template #default="{ row }">
+            <span :class="{'text-danger font-bold': row.bloodSugar > 6.1 || row.bloodSugar < 3.9}">{{ row.bloodSugar }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="bloodLipid" label="血脂" width="110" align="center">
+           <template #default="{ row }">
+            <span :class="{'text-danger font-bold': row.bloodLipid > 5.2}">{{ row.bloodLipid }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="heartRate" label="心率" width="110" align="center">
+          <template #default="{ row }">
+            <span :class="{'text-danger font-bold': row.heartRate > 100 || row.heartRate < 60}">{{ row.heartRate }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="sourceType" label="来源" width="90" align="center">
           <template #default="{ row }">
             <el-tag size="small" :type="row.sourceType === 'MANUAL' ? 'info' : 'success'">
@@ -127,6 +148,7 @@ import { ElMessage } from "element-plus";
 import { Monitor, Plus } from "@element-plus/icons-vue";
 import { measurementApi, residentApi } from "../api/modules";
 import { useAuthStore } from "../store/auth";
+import { formatChartTime, formatFriendlyDateTime } from "../utils/datetime";
 
 const auth = useAuthStore();
 const canEdit = computed(() => auth.role === "ADMIN" || auth.role === "DOCTOR");
@@ -137,7 +159,7 @@ const residents = ref([]);
 const selectedResidentId = ref();
 const list = ref([]);
 const showDialog = ref(false);
-const form = ref({
+const defaultForm = () => ({
   residentId: null,
   measuredAt: new Date().toISOString().slice(0, 19),
   location: "社区卫生站",
@@ -148,13 +170,19 @@ const form = ref({
   heartRate: 75,
   sourceType: "MANUAL"
 });
+const form = ref(defaultForm());
+
+const openAddDialog = () => {
+  form.value = defaultForm();
+  showDialog.value = true;
+};
 
 const chartRef = ref();
 let chart;
 
 const loadResidents = async () => {
   try {
-    const res = await residentApi.list();
+    const res = await residentApi.list({}); // 确保传入空对象获取全部
     residents.value = res.data || [];
   } catch (e) {
     console.error("加载居民列表失败", e);
@@ -192,7 +220,7 @@ const renderTrend = async () => {
       tooltip: { trigger: "axis" },
       legend: { data: ["收缩压", "舒张压", "血糖"], bottom: 0 },
       grid: { left: "3%", right: "4%", bottom: "10%", containLabel: true },
-      xAxis: { type: "category", boundaryGap: false, data: data.map((i) => i.measuredAt?.slice(5, 16)) },
+      xAxis: { type: "category", boundaryGap: false, data: data.map((i) => formatChartTime(i.measuredAt)) },
       yAxis: { type: "value" },
       color: ["#1aa094", "#2f4056", "#ef4444"],
       series: [
@@ -212,12 +240,13 @@ const onResidentChange = async () => {
 };
 
 const onSubmit = async () => {
+  if (!form.value.residentId) return ElMessage.warning("请选择居民");
   submitting.value = true;
   try {
     await measurementApi.create(form.value);
-    ElMessage.success("测量记录已保存");
+    ElMessage.success("记录录入成功");
     showDialog.value = false;
-    // 重置表单逻辑
+    form.value = defaultForm();
     await load();
     await renderTrend();
   } catch (error) {
@@ -246,6 +275,10 @@ onBeforeUnmount(() => {
   border-radius: 12px;
   border: none;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.page-card:hover {
+  transform: none !important;
 }
 
 .mb-20 { margin-bottom: 20px; }

@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -39,7 +41,21 @@ public class FollowUpController {
     }
 
     @GetMapping("/plans")
-    public ApiResponse<List<FollowUpPlan>> listPlans(@RequestParam(required = false) Long residentId) {
+    public ApiResponse<List<FollowUpPlan>> listPlans(@RequestParam(required = false) Long residentId,
+                                                     @RequestParam(required = false) String residentName,
+                                                     @RequestParam(required = false) String diseaseType,
+                                                     @RequestParam(required = false) LocalDate date) {
+        String normalizedResidentName = residentName == null ? null : residentName.trim();
+        String normalizedDiseaseType = diseaseType == null ? null : diseaseType.trim();
+        if (normalizedResidentName != null && normalizedResidentName.isEmpty()) {
+            normalizedResidentName = null;
+        }
+        if (normalizedDiseaseType != null && normalizedDiseaseType.isEmpty()) {
+            normalizedDiseaseType = null;
+        }
+        if (normalizedResidentName != null || normalizedDiseaseType != null || date != null) {
+            return ApiResponse.ok(followUpPlanRepository.searchPlans(normalizedResidentName, normalizedDiseaseType, date));
+        }
         List<FollowUpPlan> list = residentId == null
                 ? followUpPlanRepository.findAll(Sort.by(Sort.Direction.ASC, "nextFollowUpDate"))
                 : followUpPlanRepository.findByResidentIdOrderByNextFollowUpDateAsc(residentId);
@@ -78,9 +94,11 @@ public class FollowUpController {
 
     @GetMapping("/records")
     public ApiResponse<List<FollowUpRecord>> listRecords(@RequestParam(required = false) Long residentId,
-                                                         @RequestParam(required = false) Long planId) {
-        if (planId != null) {
-            return ApiResponse.ok(followUpRecordRepository.findByPlanIdOrderByFollowUpTimeDesc(planId));
+                                                         @RequestParam(required = false) Long planId,
+                                                         @RequestParam(required = false) LocalDateTime startTime,
+                                                         @RequestParam(required = false) LocalDateTime endTime) {
+        if (planId != null || startTime != null || endTime != null) {
+            return ApiResponse.ok(followUpRecordRepository.searchRecords(planId, startTime, endTime));
         }
         if (residentId != null) {
             return ApiResponse.ok(followUpRecordRepository.findByResidentIdOrderByFollowUpTimeDesc(residentId));

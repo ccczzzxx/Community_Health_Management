@@ -9,8 +9,12 @@ const ResidentsView = () => import("../views/ResidentsView.vue");
 const MeasurementsView = () => import("../views/MeasurementsView.vue");
 const HealthAssessmentView = () => import("../views/HealthAssessmentView.vue");
 const DoctorDashboardView = () => import("../views/DoctorDashboardView.vue");
+const DoctorMedicalHistoryView = () => import("../views/DoctorMedicalHistoryView.vue");
 const FollowUpPlanView = () => import("../views/FollowUpPlanView.vue");
 const FollowUpRecordView = () => import("../views/FollowUpRecordView.vue");
+const DoctorVisitRecordsView = () => import("../views/DoctorVisitRecordsView.vue");
+const DoctorMedicationRecordsView = () => import("../views/DoctorMedicationRecordsView.vue");
+const DoctorVaccinationRecordsView = () => import("../views/DoctorVaccinationRecordsView.vue");
 const AlertsView = () => import("../views/AlertsView.vue");
 
 const MyProfileView = () => import("../views/MyProfileView.vue");
@@ -46,11 +50,15 @@ const router = createRouter({
       children: [
         { path: "dashboard", name: "dashboard", component: DashboardView },
         { path: "doctor-dashboard", name: "doctor-dashboard", component: DoctorDashboardView },
+        { path: "doctor-medical-histories", name: "doctor-medical-histories", component: DoctorMedicalHistoryView },
         { path: "residents", name: "residents", component: ResidentsView },
         { path: "measurements", name: "measurements", component: MeasurementsView },
         { path: "health-assessments", name: "health-assessments", component: HealthAssessmentView },
         { path: "follow-up-plans", name: "follow-up-plans", component: FollowUpPlanView },
         { path: "follow-up-records", name: "follow-up-records", component: FollowUpRecordView },
+        { path: "doctor-visits", name: "doctor-visits", component: DoctorVisitRecordsView },
+        { path: "doctor-medications", name: "doctor-medications", component: DoctorMedicationRecordsView },
+        { path: "doctor-vaccinations", name: "doctor-vaccinations", component: DoctorVaccinationRecordsView },
         { path: "alerts", name: "alerts", component: AlertsView },
         
         // Resident routes

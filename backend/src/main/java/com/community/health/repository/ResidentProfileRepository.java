@@ -16,6 +16,13 @@ public interface ResidentProfileRepository extends JpaRepository<ResidentProfile
 
     Optional<ResidentProfile> findByUser(UserAccount user);
 
+    List<ResidentProfile> findByNameContainingOrArchiveNoContaining(String name, String archiveNo);
+
+    @Query("SELECT r FROM ResidentProfile r WHERE " +
+           "(:keyword IS NULL OR r.name LIKE %:keyword% OR r.archiveNo LIKE %:keyword%) " +
+           "ORDER BY r.id DESC")
+    List<ResidentProfile> searchByKeyword(@org.springframework.data.repository.query.Param("keyword") String keyword);
+
     @Query("select r.gender, count(r.id) from ResidentProfile r group by r.gender")
     List<Object[]> countByGender();
 }

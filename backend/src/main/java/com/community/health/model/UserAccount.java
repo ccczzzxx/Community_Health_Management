@@ -16,15 +16,11 @@ import lombok.Setter;
 @Entity
 @Table(name = "sys_users")
 public class UserAccount extends BaseEntity {
-
     @Column(nullable = false, unique = true, length = 50)
     private String username;
 
     @Column(nullable = false, length = 120)
     private String password;
-
-    @Column(length = 50)
-    private String fullName;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
@@ -32,4 +28,5 @@ public class UserAccount extends BaseEntity {
 
     @Column(nullable = false)
     private Boolean enabled = true;
+
 }

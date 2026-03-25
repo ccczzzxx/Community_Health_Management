@@ -20,7 +20,10 @@ http.interceptors.response.use(
     // 统一处理后端返回的 success 标志 (依据接口文档 I)
     const res = response.data;
     if (res.success === false) {
-      ElMessage.error(res.message || "操作失败");
+      // 登录相关的错误不在拦截器中显示，由登录组件自己处理
+      if (!response.config.url.includes('/auth/login')) {
+        ElMessage.error(res.message || "操作失败");
+      }
       return Promise.reject(new Error(res.message || "操作失败"));
     }
     return res;
@@ -54,7 +57,14 @@ http.interceptors.response.use(
       message = "未收到服务器响应，请检查网络或后端状态";
     }
 
-    ElMessage.error(message);
+    // 登录、注册和用户管理相关的错误不在拦截器中显示，由对应组件自己处理
+    const errorUrl = error.config?.url || '';
+    const isAuthError = errorUrl.includes('/auth/login') || errorUrl.includes('/auth/register');
+    const isUserManagementError = errorUrl.includes('/users/');
+    
+    if (!isAuthError && !isUserManagementError) {
+      ElMessage.error(message);
+    }
     return Promise.reject(new Error(message));
   }
 );

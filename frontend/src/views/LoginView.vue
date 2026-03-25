@@ -29,13 +29,10 @@
           </el-select>
         </el-form-item>
         <el-form-item label="用户名">
-          <el-input v-model="form.username" placeholder="请输入用户名" autocomplete="new-password" />
+          <el-input v-model="form.username" placeholder="请输入用户名（系统账号）" autocomplete="new-password" />
         </el-form-item>
         <el-form-item label="密码">
           <el-input v-model="form.password" type="password" show-password placeholder="请输入密码" autocomplete="new-password" />
-        </el-form-item>
-        <el-form-item v-if="form.role !== 'RESIDENT'" label="邀请码">
-          <el-input v-model="form.invitationCode" placeholder="请输入系统邀请码" />
         </el-form-item>
         <el-form-item>
           <div class="button-group">
@@ -64,14 +61,12 @@ const form = reactive({
   role: "RESIDENT",
   username: "",
   password: "",
-  invitationCode: ""
 });
 
 const onLogin = async () => {
   loading.value = true;
   try {
     await auth.login(form);
-    
     // 如果是居民登录，且没有建档，弹出提醒
     if (auth.role === "RESIDENT") {
       try {
@@ -89,11 +84,12 @@ const onLogin = async () => {
           ).then(() => {
             router.push("/my-profile");
           }).catch(() => {
-            router.push("/my-profile");
+            router.push("/health-overview");
           });
           return; // 弹出提示后由弹窗逻辑处理跳转
         }
-      } catch (error) {
+      }
+      catch (error) {
         if (error.response?.status === 404) {
           ElMessageBox.confirm(
             '系统检测到您尚未建立个人健康档案。建立档案后，您可以查看测量记录、就诊历史及接种记录。是否立即前往建立档案？',
@@ -107,13 +103,14 @@ const onLogin = async () => {
           ).then(() => {
             router.push("/my-profile");
           }).catch(() => {
-            router.push("/my-profile");
+            router.push("/health-overview");
           });
           return;
         }
       }
-      router.push("/my-profile");
-    } else {
+      router.push("/health-overview");
+    }
+    else {
       ElMessage.success("登录成功");
       router.push("/dashboard");
     }

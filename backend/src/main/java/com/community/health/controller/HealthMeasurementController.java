@@ -48,6 +48,7 @@ public class HealthMeasurementController {
         List<HealthMeasurement> list = residentId == null
                 ? healthMeasurementRepository.findAll(Sort.by(Sort.Direction.DESC, "measuredAt"))
                 : healthMeasurementRepository.findByResidentIdOrderByMeasuredAtDesc(residentId);
+        list.forEach(healthMeasurementService::refreshAlertFlag);
         return ApiResponse.ok(list);
     }
 
@@ -58,7 +59,9 @@ public class HealthMeasurementController {
         UserAccount user = userAccountRepository.findByUsername(auth.getName()).orElseThrow();
         ResidentProfile profile = residentProfileRepository.findByUser(user)
                 .orElseThrow(() -> new EntityNotFoundException("未找到您的健康档案"));
-        return ApiResponse.ok(healthMeasurementRepository.findByResidentIdOrderByMeasuredAtDesc(profile.getId()));
+        List<HealthMeasurement> list = healthMeasurementRepository.findByResidentIdOrderByMeasuredAtDesc(profile.getId());
+        list.forEach(healthMeasurementService::refreshAlertFlag);
+        return ApiResponse.ok(list);
     }
 
     @PostMapping
@@ -66,10 +69,15 @@ public class HealthMeasurementController {
     @AuditLog(module = "健康检测", action = "录入体征")
     public ApiResponse<HealthMeasurement> create(@RequestBody HealthMeasurement request) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_RESIDENT"))) {
+        // 流程：居民录入时强制绑定本人档案并标记来源；医生录入则标记医生来源
+        boolean isResident = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_RESIDENT"));
+        if (isResident) {
             UserAccount user = userAccountRepository.findByUsername(auth.getName()).orElseThrow();
             ResidentProfile profile = residentProfileRepository.findByUser(user).orElseThrow();
             request.setResidentId(profile.getId());
+            request.setSourceType("RESIDENT_SELF");
+        } else if (request.getSourceType() == null || request.getSourceType().isBlank()) {
+            request.setSourceType("DOCTOR_ENTRY");
         }
         return ApiResponse.ok("录入成功", healthMeasurementService.saveMeasurement(request));
     }
@@ -80,12 +88,16 @@ public class HealthMeasurementController {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         UserAccount user = userAccountRepository.findByUsername(auth.getName()).orElseThrow();
         ResidentProfile profile = residentProfileRepository.findByUser(user).orElseThrow();
-        return ApiResponse.ok(healthMeasurementRepository.findTop20ByResidentIdOrderByMeasuredAtAsc(profile.getId()));
+        List<HealthMeasurement> list = healthMeasurementRepository.findTop20ByResidentIdOrderByMeasuredAtAsc(profile.getId());
+        list.forEach(healthMeasurementService::refreshAlertFlag);
+        return ApiResponse.ok(list);
     }
 
     @GetMapping("/trend/{residentId}")
     @PreAuthorize("hasAnyRole('DOCTOR','ADMIN')")
     public ApiResponse<List<HealthMeasurement>> trend(@PathVariable Long residentId) {
-        return ApiResponse.ok(healthMeasurementRepository.findTop20ByResidentIdOrderByMeasuredAtAsc(residentId));
+        List<HealthMeasurement> list = healthMeasurementRepository.findTop20ByResidentIdOrderByMeasuredAtAsc(residentId);
+        list.forEach(healthMeasurementService::refreshAlertFlag);
+        return ApiResponse.ok(list);
     }
 }

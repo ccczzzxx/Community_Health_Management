@@ -23,13 +23,27 @@
         <el-card class="page-card shadow-hover">
           <template #header>
             <div class="card-header">
-              <span class="title">高危人群筛查概况</span>
+              <span class="title">男女健康指标异常分布</span>
             </div>
           </template>
-          <div ref="riskChartRef" class="chart-box"></div>
+          <div ref="genderChartRef" class="chart-box"></div>
         </el-card>
       </el-col>
     </el-row>
+
+    <el-card class="page-card mb-20">
+      <template #header>
+        <div class="card-header">
+          <span class="title">年龄段指标异常分布</span>
+          <el-radio-group v-model="selectedIndicator" size="small" @change="updateAgeGroupChart">
+            <el-radio-button label="bloodPressure">血压</el-radio-button>
+            <el-radio-button label="bloodSugar">血糖</el-radio-button>
+            <el-radio-button label="bloodLipid">血脂</el-radio-button>
+          </el-radio-group>
+        </div>
+      </template>
+      <div ref="ageGroupChartRef" class="chart-box-sm"></div>
+    </el-card>
 
     <el-card class="page-card mb-20">
       <template #header>
@@ -57,17 +71,18 @@ import { statsApi } from "../api/modules";
 
 const loading = ref(false);
 const diseaseChartRef = ref(null);
-const riskChartRef = ref(null);
+const genderChartRef = ref(null);
+const ageGroupChartRef = ref(null);
 const diseaseData = ref([]);
 const totalResidents = ref(0);
-const riskStats = reactive({
-  totalResidents: 0,
-  highBloodPressure: 0,
-  diabetes: 0
-});
 
 let diseaseChart;
-let riskChart;
+let genderChart;
+let ageGroupChart;
+
+const selectedIndicator = ref("bloodPressure");
+const genderAbnormalData = ref({ male: [], female: [] });
+const ageGroupAbnormalData = ref({ bloodPressure: [], bloodSugar: [], bloodLipid: [] });
 
 const calculatePercentage = (val) => {
   if (totalResidents.value === 0) return 0;
@@ -84,14 +99,17 @@ const getProgressColor = (val) => {
 const loadData = async () => {
   loading.value = true;
   try {
-    const [diseaseRes, riskRes] = await Promise.all([
+    const [diseaseRes, genderRes, ageGroupRes, riskRes] = await Promise.all([
       statsApi.disease(),
+      statsApi.genderAbnormalStats(),
+      statsApi.ageGroupAbnormalStats(),
       statsApi.riskScreening()
     ]);
     
     diseaseData.value = diseaseRes.data || [];
-    Object.assign(riskStats, riskRes.data);
-    totalResidents.value = riskStats.totalResidents;
+    genderAbnormalData.value = genderRes.data || { male: [], female: [] };
+    ageGroupAbnormalData.value = ageGroupRes.data || { bloodPressure: [], bloodSugar: [], bloodLipid: [] };
+    totalResidents.value = riskRes.data.totalResidents;
 
     await nextTick();
     renderCharts();
@@ -103,7 +121,12 @@ const loadData = async () => {
 };
 
 const renderCharts = () => {
-  // 疾病分布饼图
+  renderDiseaseChart();
+  renderGenderChart();
+  renderAgeGroupChart();
+};
+
+const renderDiseaseChart = () => {
   if (diseaseChartRef.value) {
     diseaseChart?.dispose();
     diseaseChart = echarts.init(diseaseChartRef.value);
@@ -121,34 +144,90 @@ const renderCharts = () => {
       }]
     });
   }
+};
 
-  // 高危人群雷达图/柱状图
-  if (riskChartRef.value) {
-    riskChart?.dispose();
-    riskChart = echarts.init(riskChartRef.value);
-    riskChart.setOption({
+const renderGenderChart = () => {
+  if (genderChartRef.value) {
+    genderChart?.dispose();
+    genderChart = echarts.init(genderChartRef.value);
+    
+    const maleData = genderAbnormalData.value.male || [];
+    const femaleData = genderAbnormalData.value.female || [];
+    
+    const maleAbnormal = maleData.find(d => d.name === '异常')?.value || 0;
+    const maleNormal = maleData.find(d => d.name === '正常')?.value || 0;
+    const femaleAbnormal = femaleData.find(d => d.name === '异常')?.value || 0;
+    const femaleNormal = femaleData.find(d => d.name === '正常')?.value || 0;
+
+    genderChart.setOption({
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-      grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-      xAxis: { type: 'category', data: ['总人数', '高血压高危', '糖尿病高危'] },
+      legend: { data: ['异常', '正常'], bottom: 0 },
+      grid: { left: '3%', right: '4%', bottom: '15%', top: '10%', containLabel: true },
+      xAxis: { type: 'category', data: ['男性', '女性'] },
       yAxis: { type: 'value' },
-      series: [{
-        data: [
-          { value: riskStats.totalResidents, itemStyle: { color: '#909399' } },
-          { value: riskStats.highBloodPressure, itemStyle: { color: '#f56c6c' } },
-          { value: riskStats.diabetes, itemStyle: { color: '#e6a23c' } }
-        ],
-        type: 'bar',
-        barWidth: '40%',
-        label: { show: true, position: 'top' }
-      }]
+      series: [
+        {
+          name: '异常',
+          type: 'bar',
+          stack: 'total',
+          data: [maleAbnormal, femaleAbnormal],
+          itemStyle: { color: '#ef4444' },
+          label: { show: true, position: 'inside' }
+        },
+        {
+          name: '正常',
+          type: 'bar',
+          stack: 'total',
+          data: [maleNormal, femaleNormal],
+          itemStyle: { color: '#22c55e' },
+          label: { show: true, position: 'inside' }
+        }
+      ]
     });
   }
+};
+
+const renderAgeGroupChart = () => {
+  if (ageGroupChartRef.value) {
+    ageGroupChart?.dispose();
+    ageGroupChart = echarts.init(ageGroupChartRef.value);
+    updateAgeGroupChart();
+  }
+};
+
+const updateAgeGroupChart = () => {
+  if (!ageGroupChart) return;
+  
+  const data = ageGroupAbnormalData.value[selectedIndicator.value] || [];
+  const ageGroups = data.map(d => d.ageGroup);
+  const abnormalCounts = data.map(d => d.abnormal);
+
+  ageGroupChart.setOption({
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    grid: { left: '3%', right: '4%', bottom: '3%', top: '10%', containLabel: true },
+    xAxis: { 
+      type: 'category', 
+      data: ageGroups,
+      axisLabel: { rotate: 20 }
+    },
+    yAxis: { type: 'value' },
+    series: [
+      {
+        name: '异常人数',
+        type: 'bar',
+        data: abnormalCounts,
+        itemStyle: { color: '#f59e0b' },
+        label: { show: true, position: 'top' }
+      }
+    ]
+  });
 };
 
 onMounted(loadData);
 onBeforeUnmount(() => {
   diseaseChart?.dispose();
-  riskChart?.dispose();
+  genderChart?.dispose();
+  ageGroupChart?.dispose();
 });
 </script>
 
@@ -159,6 +238,7 @@ onBeforeUnmount(() => {
 .card-header { display: flex; align-items: center; justify-content: space-between; }
 .title { font-size: 16px; font-weight: 600; color: #2f4056; }
 .chart-box { height: 350px; width: 100%; }
+.chart-box-sm { height: 280px; width: 100%; }
 .animate-fade-in { animation: fadeIn 0.4s ease-out; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 </style>

@@ -1,3 +1,4 @@
+<!--系统数据面板-->
 <template>
   <div class="dashboard-view animate-fade-in" v-loading="loading">
     <el-alert
@@ -24,33 +25,65 @@
       </el-col>
       <el-col :span="6">
         <div class="stat-card sys-card">
-          <div class="label">系统运行时长</div>
-          <div class="value">{{ systemStats.uptime }}</div>
+          <div class="label">当天登录数</div>
+          <div class="value">{{ systemStats.todayLogins }}</div>
         </div>
       </el-col>
       <el-col :span="6">
         <div class="stat-card sys-card">
-          <div class="label">CPU / 内存负载</div>
-          <div class="value">{{ systemStats.cpuUsage }} / {{ systemStats.memoryUsage.split(' / ')[0] }}</div>
+          <div class="label">系统运行时间</div>
+          <div class="value">{{ systemStats.uptimeFormatted || '加载中...' }}</div>
         </div>
       </el-col>
     </el-row>
 
+    <!-- 系统资源监控 -->
+    <el-row :gutter="20" class="mb-20">
+      <el-col :span="12">
+        <div class="stat-card resource-card">
+          <div class="label">CPU 使用率</div>
+          <div class="value">{{ systemStats.cpuUsage || '0%' }}</div>
+          <div class="detail">{{ systemStats.cpuDetail || '加载中...' }}</div>
+        </div>
+      </el-col>
+      <el-col :span="12">
+        <div class="stat-card resource-card">
+          <div class="label">内存使用率</div>
+          <div class="value">{{ systemStats.memoryUsage || '0%' }}</div>
+          <div class="detail">{{ systemStats.memoryDetail || '加载中...' }}</div>
+        </div>
+      </el-col>
+    </el-row>
+
+    <!-- 系统统计图表 -->
     <el-row :gutter="20">
       <el-col :span="12">
         <el-card class="page-card mb-20">
           <template #header>
-            <div class="card-header"><span class="title">全区居民性别分布</span></div>
+            <div class="card-header"><span class="title">角色登录统计</span></div>
           </template>
-          <div ref="genderChartRef" class="chart"></div>
+          <div ref="roleChartRef" class="chart"></div>
+          <div v-if="!roleLoginStats.length" class="empty-tip">
+            <el-empty description="暂无登录统计信息" :image-size="80" />
+          </div>
         </el-card>
       </el-col>
       <el-col :span="12">
         <el-card class="page-card mb-20">
           <template #header>
-            <div class="card-header"><span class="title">全区疾病谱统计</span></div>
+            <div class="card-header"><span class="title">最近登录记录</span></div>
           </template>
-          <div ref="diseaseChartRef" class="chart"></div>
+          <div class="login-records">
+            <el-table v-if="recentLogins.length" :data="recentLogins" style="width: 100%">
+              <el-table-column prop="username" label="用户名" />
+              <el-table-column prop="role" label="角色" />
+              <el-table-column prop="loginTime" label="登录时间" />
+              <el-table-column prop="ipAddress" label="IP地址" />
+            </el-table>
+            <div v-else class="empty-tip">
+              <el-empty description="暂无最近登录记录" :image-size="80" />
+            </div>
+          </div>
         </el-card>
       </el-col>
     </el-row>
@@ -68,30 +101,49 @@ const systemStats = reactive({
   totalUsers: 0,
   totalLogs: 0,
   totalBackups: 0,
+  todayLogins: 0,
   dbSize: "0 MB",
-  uptime: "0",
   cpuUsage: "0%",
-  memoryUsage: "0 / 0"
+  memoryUsage: "0%",
+  uptimeFormatted: "00:00:00",
+  cpuDetail: "加载中...",
+  memoryDetail: "加载中..."
 });
 
-const genderChartRef = ref();
-const diseaseChartRef = ref();
-let genderChart;
-let diseaseChart;
+const recentLogins = ref([]);
+const roleLoginStats = ref([]);
+
+const roleChartRef = ref();
+let roleChart;
+
+let uptimeInterval = null;
+let resourceInterval = null;
 
 const load = async () => {
   loading.value = true;
   try {
-    const [sysRes, genRes, disRes] = await Promise.all([
-      systemApi.stats(),
-      statsApi.gender(),
-      statsApi.disease()
+    const [sysRes] = await Promise.all([
+      systemApi.stats()
     ]);
     
-    Object.assign(systemStats, sysRes.data);
+    Object.assign(systemStats, {
+      totalUsers: sysRes.data.totalUsers,
+      totalLogs: sysRes.data.totalLogs,
+      totalBackups: sysRes.data.totalBackups,
+      todayLogins: sysRes.data.todayLogins,
+      dbSize: sysRes.data.dbSize,
+      cpuUsage: sysRes.data.cpuUsage,
+      memoryUsage: sysRes.data.memoryUsage,
+      uptimeFormatted: sysRes.data.uptime?.uptimeFormatted || "00:00:00",
+      cpuDetail: `${sysRes.data.cpuUsageDetail?.availableProcessors || 0} 核`,
+      memoryDetail: `${sysRes.data.memoryUsageDetail?.usedMemory || "0 MB"} / ${sysRes.data.memoryUsageDetail?.maxMemory || "0 GB"}`
+    });
+    
+    recentLogins.value = sysRes.data.recentLogins || [];
+    roleLoginStats.value = sysRes.data.roleLoginStats || [];
     
     await nextTick();
-    renderCharts(genRes.data, disRes.data);
+    renderCharts();
   } catch (error) {
     console.error("加载管理员看板失败", error);
     ElMessage.error("获取统计数据失败");
@@ -100,29 +152,87 @@ const load = async () => {
   }
 };
 
-const renderCharts = (genderData, diseaseData) => {
-  if (genderChartRef.value) {
-    genderChart = echarts.init(genderChartRef.value);
-    genderChart.setOption({
-      tooltip: { trigger: "item" },
-      series: [{ type: "pie", radius: ["35%", "65%"], data: genderData }]
-    });
-  }
-  if (diseaseChartRef.value) {
-    diseaseChart = echarts.init(diseaseChartRef.value);
-    diseaseChart.setOption({
-      tooltip: { trigger: "axis" },
-      xAxis: { type: "category", data: diseaseData.map((i) => i.name) },
-      yAxis: { type: "value" },
-      series: [{ type: "bar", data: diseaseData.map((i) => i.value), itemStyle: { color: "#1f7a8c" } }]
-    });
+const loadMonitorData = async () => {
+  try {
+    const res = await systemApi.monitor();
+    const data = res.data;
+    
+    if (data.uptime) {
+      systemStats.uptimeFormatted = data.uptime.uptimeFormatted;
+    }
+    
+    if (data.cpu) {
+      systemStats.cpuUsage = data.cpu.cpuUsage;
+      systemStats.cpuDetail = `${data.cpu.availableProcessors} 核 | 负载: ${data.cpu.systemLoadAverage}`;
+    }
+    
+    if (data.memory) {
+      systemStats.memoryUsage = data.memory.memoryUsage;
+      systemStats.memoryDetail = `${data.memory.usedMemory} / ${data.memory.maxMemory}`;
+    }
+  } catch (error) {
+    console.error("加载监控数据失败", error);
   }
 };
 
-onMounted(load);
+const renderCharts = () => {
+  if (roleChartRef.value) {
+    roleChart = echarts.init(roleChartRef.value);
+    
+    if (roleLoginStats.value.length > 0) {
+      roleChart.setOption({
+        tooltip: { trigger: "item" },
+        series: [{
+          type: "pie",
+          radius: ["35%", "65%"],
+          data: roleLoginStats.value,
+          itemStyle: {
+            borderRadius: 10,
+            borderColor: '#fff',
+            borderWidth: 2
+          }
+        }]
+      });
+    } else {
+      roleChart.setOption({
+        title: {
+          text: "暂无登录统计信息",
+          left: "center",
+          top: "40%",
+          textStyle: {
+            fontSize: 14,
+            color: "#909399"
+          }
+        }
+      });
+    }
+  }
+};
+
+onMounted(() => {
+  load();
+  
+  // 每秒更新运行时间
+  uptimeInterval = setInterval(() => {
+    loadMonitorData();
+  }, 1000);
+  
+  // 每5秒更新CPU和内存
+  resourceInterval = setInterval(() => {
+    loadMonitorData();
+  }, 5000);
+});
+
 onBeforeUnmount(() => {
-  genderChart?.dispose();
-  diseaseChart?.dispose();
+  roleChart?.dispose();
+  if (uptimeInterval) {
+    clearInterval(uptimeInterval);
+    uptimeInterval = null;
+  }
+  if (resourceInterval) {
+    clearInterval(resourceInterval);
+    resourceInterval = null;
+  }
 });
 </script>
 
@@ -159,6 +269,10 @@ onBeforeUnmount(() => {
   border-top: 4px solid #f59e0b;
 }
 
+.resource-card {
+  border-top: 4px solid #1aa094;
+}
+
 .phm-card {
   border-top: 4px solid #1aa094;
 }
@@ -173,6 +287,12 @@ onBeforeUnmount(() => {
   font-size: 24px;
   font-weight: 700;
   color: #1e293b;
+  margin-bottom: 4px;
+}
+
+.stat-card .detail {
+  color: #94a3b8;
+  font-size: 12px;
 }
 
 .page-card {
@@ -192,6 +312,21 @@ onBeforeUnmount(() => {
 
 .chart {
   height: 350px;
+}
+
+.login-records {
+  max-height: 350px;
+  overflow-y: auto;
+  position: relative;
+}
+
+.empty-tip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%;
+  text-align: center;
 }
 
 .animate-fade-in { animation: fadeIn 0.4s ease-out; }

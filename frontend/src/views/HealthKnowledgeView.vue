@@ -10,6 +10,7 @@
     <div class="header-box mb-20">
       <h2 class="page-title">健康知识库</h2>
       <p class="page-desc">获取专业的健康科普知识，助力科学生活。</p>
+      <el-button v-if="canEdit" type="primary" class="mt-12" @click="openCreateDialog">创建知识</el-button>
     </div>
 
     <el-row :gutter="20">
@@ -34,7 +35,7 @@
             <h3 class="article-title">{{ item.title }}</h3>
             <div class="article-meta">
               <el-tag size="small" effect="plain">{{ item.category }}</el-tag>
-              <span class="time">{{ item.createdAt?.slice(0, 10) }}</span>
+              <span class="time">{{ formatFriendlyDate(item.createdAt) }}</span>
             </div>
             <p class="article-summary">{{ item.summary || '点击查看详情，了解更多健康小贴士...' }}</p>
             <div class="card-footer">
@@ -54,25 +55,62 @@
       <div class="article-content-box">
         <div class="article-header">
           <el-tag size="small">{{ currentArticle.category }}</el-tag>
-          <span class="article-time">发布时间：{{ currentArticle.createdAt }}</span>
+          <span class="article-time">发布时间：{{ formatFriendlyDateTime(currentArticle.createdAt) }}</span>
         </div>
         <el-divider />
         <div class="article-body" v-html="currentArticle.content || '内容加载中...'"></div>
       </div>
     </el-dialog>
+
+    <el-dialog v-model="showCreateDialog" title="创建健康知识" width="680px" destroy-on-close>
+      <el-form :model="createForm" label-position="top">
+        <el-form-item label="标题">
+          <el-input v-model="createForm.title" maxlength="120" />
+        </el-form-item>
+        <el-form-item label="分类">
+          <el-select v-model="createForm.category" style="width:100%">
+            <el-option v-for="item in categories" :key="item" :label="item" :value="item" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="标签">
+          <el-input v-model="createForm.tags" placeholder="多个标签以逗号分隔" />
+        </el-form-item>
+        <el-form-item label="正文">
+          <el-input v-model="createForm.content" type="textarea" :rows="8" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showCreateDialog = false">取消</el-button>
+        <el-button type="primary" :loading="creating" @click="createKnowledge">发布</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { Reading, Right } from "@element-plus/icons-vue";
 import { knowledgeApi } from "../api/modules";
+import { useAuthStore } from "../store/auth";
+import { formatFriendlyDate, formatFriendlyDateTime } from "../utils/datetime";
+import { ElMessage } from "element-plus";
 
 const loading = ref(false);
 const list = ref([]);
 const category = ref("");
 const showDetail = ref(false);
 const currentArticle = ref({});
+const showCreateDialog = ref(false);
+const creating = ref(false);
+const auth = useAuthStore();
+const canEdit = computed(() => auth.role === "DOCTOR" || auth.role === "ADMIN");
+const categories = ["慢性病", "日常护理", "饮食健康", "运动建议"];
+const createForm = ref({
+  title: "",
+  category: "慢性病",
+  tags: "",
+  content: ""
+});
 
 const getRandomGradient = () => {
   const gradients = [
@@ -101,6 +139,26 @@ const viewDetail = (article) => {
   showDetail.value = true;
 };
 
+const openCreateDialog = () => {
+  createForm.value = { title: "", category: "慢性病", tags: "", content: "" };
+  showCreateDialog.value = true;
+};
+
+const createKnowledge = async () => {
+  if (!createForm.value.title || !createForm.value.content) {
+    return ElMessage.warning("请填写标题和正文");
+  }
+  creating.value = true;
+  try {
+    await knowledgeApi.create(createForm.value);
+    ElMessage.success("知识条目创建成功");
+    showCreateDialog.value = false;
+    await loadData();
+  } finally {
+    creating.value = false;
+  }
+};
+
 onMounted(() => {
   loadData();
 });
@@ -109,6 +167,7 @@ onMounted(() => {
 <style scoped>
 .health-knowledge-container { max-width: 1240px; margin: 0 auto; }
 .header-box { text-align: center; padding: 20px 0; }
+.mt-12 { margin-top: 12px; }
 .page-title { color: #2f4056; font-size: 28px; margin-bottom: 8px; }
 .page-desc { color: #64748b; font-size: 16px; }
 .filter-bar { display: flex; justify-content: center; }

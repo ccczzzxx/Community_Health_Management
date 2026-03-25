@@ -50,4 +50,7 @@ public class MedicalHistory extends BaseEntity {
 
     @Column(length = 255)
     private String exerciseHabit;
+
+    @Column(length = 30)
+    private String sourceType;
 }

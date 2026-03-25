@@ -4,6 +4,7 @@ import com.community.health.audit.AuditLog;
 import com.community.health.common.ApiResponse;
 import com.community.health.model.UserAccount;
 import com.community.health.model.enums.Role;
+import com.community.health.repository.ResidentProfileRepository;
 import com.community.health.repository.UserAccountRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.data.domain.Page;
@@ -20,20 +21,30 @@ import org.springframework.web.bind.annotation.*;
 public class UserController {
 
     private final UserAccountRepository userAccountRepository;
+    private final ResidentProfileRepository residentProfileRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public UserController(UserAccountRepository userAccountRepository, PasswordEncoder passwordEncoder) {
+    public UserController(UserAccountRepository userAccountRepository,
+                          ResidentProfileRepository residentProfileRepository,
+                          PasswordEncoder passwordEncoder) {
         this.userAccountRepository = userAccountRepository;
+        this.residentProfileRepository = residentProfileRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
     @GetMapping
     public ApiResponse<Page<UserAccount>> list(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Role role,
             @PageableDefault(sort = "id", direction = Sort.Direction.DESC) Pageable pageable
     ) {
-        // 简单实现，如果需要搜索可以使用 Specification 或自定义 Query
-        // 这里直接返回所有
+        if (role != null && keyword != null && !keyword.trim().isEmpty()) {
+            return ApiResponse.ok(userAccountRepository.findByUsernameContainingIgnoreCaseAndRole(keyword.trim(), role, pageable));
+        } else if (role != null) {
+            return ApiResponse.ok(userAccountRepository.findByRole(role, pageable));
+        } else if (keyword != null && !keyword.trim().isEmpty()) {
+            return ApiResponse.ok(userAccountRepository.findByUsernameContainingIgnoreCase(keyword.trim(), pageable));
+        }
         return ApiResponse.ok(userAccountRepository.findAll(pageable));
     }
 
@@ -65,5 +76,15 @@ public class UserController {
         user.setPassword(passwordEncoder.encode(newPassword));
         userAccountRepository.save(user);
         return ApiResponse.ok("密码重置成功", "ok");
+    }
+
+    @DeleteMapping("/{id}")
+    @AuditLog(module = "用户管理", action = "删除用户")
+    public ApiResponse<String> delete(@PathVariable Long id) {
+        UserAccount user = userAccountRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("用户不存在"));
+        residentProfileRepository.findByUser(user).ifPresent(residentProfileRepository::delete);
+        userAccountRepository.delete(user);
+        return ApiResponse.ok("用户删除成功", "ok");
     }
 }

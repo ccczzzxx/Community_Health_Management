@@ -1,1 +1,0 @@
-import{P as e}from"./PlaceholderView-CuKmyXrV.js";import{o as t,i as o}from"./index-CGrxgdo4.js";const i={__name:"HealthAssessmentView",setup(r){return(s,a)=>(t(),o(e,{title:"健康评估"}))}};export{i as default};

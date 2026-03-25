@@ -16,7 +16,6 @@ import jakarta.validation.Valid;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -64,7 +63,6 @@ public class AuthController {
         UserAccount account = new UserAccount();
         account.setUsername(request.getUsername());
         account.setPassword(passwordEncoder.encode(request.getPassword()));
-        account.setFullName(request.getFullName());
         account.setRole(role);
         account.setEnabled(true);
         userAccountRepository.save(account);
@@ -76,11 +74,11 @@ public class AuthController {
     public ApiResponse<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpServletRequest) {
         // 先根据用户名查角色，因为登录也需要邀请码
         UserAccount user = userAccountRepository.findByUsername(request.getUsername())
-                .orElseThrow(() -> new EntityNotFoundException("用户不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("用户不存在，请检查用户名是否正确"));
 
-        // 校验登录时的角色和邀请码
-        if (user.getRole() != Role.RESIDENT) {
-            validateInvitationCode(user.getRole().name(), request.getInvitationCode());
+        // 检查用户是否被禁用
+        if (!user.getEnabled()) {
+            throw new IllegalArgumentException("用户已被禁用，请联系管理员");
         }
 
         Authentication authentication = authenticationManager.authenticate(

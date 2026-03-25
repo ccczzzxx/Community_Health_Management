@@ -11,7 +11,11 @@
           <el-table-column prop="moduleName" label="模块" width="120" />
           <el-table-column prop="actionName" label="操作" width="150" />
           <el-table-column prop="ipAddress" label="IP地址" width="150" />
-          <el-table-column prop="createdAt" label="操作时间" />
+          <el-table-column label="操作时间">
+            <template #default="{ row }">
+              {{ formatFriendlyDateTime(row.createdAt) }}
+            </template>
+          </el-table-column>
           <el-table-column label="详情" width="100">
              <template #default="{ row }">
                <el-popover placement="top" :width="300" trigger="click">
@@ -86,6 +90,7 @@
 import { ref, onMounted } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { systemApi } from "../api/modules";
+import { formatFriendlyDateTime } from "../utils/datetime";
 
 const activeTab = ref("logs");
 const logs = ref([]);

@@ -9,19 +9,23 @@ export const authApi = {
 export const statsApi = {
   overview: () => http.get("/stats/overview"),
   disease: () => http.get("/stats/disease-distribution"),
-  gender: () => http.get("/stats/gender-distribution"), // 新增性别分布
-  riskScreening: () => http.get("/stats/risk-screening"), // 高危人群筛查
-  interventionEffect: () => http.get("/stats/intervention-effect") // 干预效果评估
+  indicatorDistribution: () => http.get("/stats/health-indicator-distribution"),
+  gender: () => http.get("/stats/gender-distribution"),
+  riskScreening: () => http.get("/stats/risk-screening"),
+  interventionEffect: () => http.get("/stats/intervention-effect"),
+  genderAbnormalStats: () => http.get("/stats/gender-abnormal-stats"),
+  ageGroupAbnormalStats: () => http.get("/stats/age-group-abnormal-stats")
 };
 
 export const residentApi = {
   list: (params) => http.get("/residents", { params }),
+  availableUsers: () => http.get("/residents/available-users"),
   me: () => http.get("/residents/me", { _silent: true }), // 静默处理未建档的 404
   create: (payload) => http.post("/residents", payload),
   createMe: (payload) => http.post("/residents/me", payload), // 居民自助建档
   updateMe: (payload) => http.put("/residents/me", payload), // 居民自助更新档案
   update: (id, payload) => http.put(`/residents/${id}`, payload),
-  remove: (id) => http.delete(`/residents/${id}`)
+  remove: (id) => http.delete(`/residents/${id}`),
 };
 
 export const measurementApi = {
@@ -41,6 +45,7 @@ export const medicalHistoryApi = {
   list: (residentId) => http.get("/medical-histories", { params: { residentId } }),
   me: () => http.get("/medical-histories/me", { _silent: true }), // 我的病史/过敏史
   create: (payload) => http.post("/medical-histories", payload),
+  updateMe: (id, payload) => http.put(`/medical-histories/me/${id}`, payload),
   update: (id, payload) => http.put(`/medical-histories/${id}`, payload)
 };
 
@@ -60,7 +65,12 @@ export const vaccinationRecordApi = {
 };
 
 export const followUpApi = {
-  plans: (residentId) => http.get("/follow-ups/plans", { params: { residentId } }),
+  plans: (paramsOrResidentId) => {
+    if (paramsOrResidentId != null && typeof paramsOrResidentId === "object" && !Array.isArray(paramsOrResidentId)) {
+      return http.get("/follow-ups/plans", { params: paramsOrResidentId });
+    }
+    return http.get("/follow-ups/plans", { params: { residentId: paramsOrResidentId } });
+  },
   records: (params) => http.get("/follow-ups/records", { params }),
   createPlan: (payload) => http.post("/follow-ups/plans", payload),
   createRecord: (payload) => http.post("/follow-ups/records", payload)
@@ -68,16 +78,22 @@ export const followUpApi = {
 
 export const userApi = {
   list: (params) => http.get("/users", { params }),
-  update: (id, payload) => http.put(`/users/${id}`, payload)
+  update: (id, payload) => http.put(`/users/${id}`, payload),
+  updateRole: (id, role) => http.put(`/users/${id}/role`, null, { params: { role } }),
+  updateStatus: (id, enabled) => http.put(`/users/${id}/status`, null, { params: { enabled } }),
+  resetPassword: (id, newPassword) => http.put(`/users/${id}/password`, newPassword),
+  delete: (id) => http.delete(`/users/${id}`)
 };
 
 export const systemApi = {
   logs: () => http.get("/system/logs"),
   stats: () => http.get("/system/stats"),
+  monitor: () => http.get("/system/monitor"),
   backups: () => http.get("/system/backups"),
-  createBackup: (remark) => http.post("/system/backups", null, { params: { remark } }),
-  restoreBackup: (id) => http.post(`/system/backups/${id}/restore`),
-  deleteBackup: (id) => http.delete(`/system/backups/${id}`)
+  nextBackup: () => http.get("/system/backups/next-backup"),
+  createBackup: () => http.post("/system/backups"),
+  restoreBackup: (filePath) => http.post("/system/backups/restore", null, { params: { filePath } }),
+  deleteBackup: (filePath) => http.delete("/system/backups/delete", { params: { filePath } })
 };
 
 export const knowledgeApi = {
@@ -88,4 +104,9 @@ export const knowledgeApi = {
 export const assessmentApi = {
   list: (residentId) => http.get("/assessments", { params: { residentId } }),
   create: (payload) => http.post("/assessments", payload)
+};
+
+export const interventionApi = {
+  list: (params) => http.get("/interventions", { params }),
+  create: (payload) => http.post("/interventions", payload)
 };

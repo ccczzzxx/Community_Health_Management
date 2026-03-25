@@ -7,7 +7,7 @@
       </div>
       <div class="user-info">
         <span class="user-name">{{ auth.username }}</span>
-        <el-tag size="small" effect="plain" type="info">{{ auth.role }}</el-tag>
+        <el-tag size="default" effect="dark" :type="roleType">{{ roleName }}</el-tag>
         <el-divider direction="vertical" />
         <el-button type="danger" link @click="onLogout">
           <el-icon><SwitchButton /></el-icon> 退出
@@ -15,7 +15,7 @@
       </div>
     </el-header>
     <el-container>
-      <el-aside width="240px" class="aside">
+      <el-aside width="220px" class="aside">
         <el-menu
           :default-active="$route.fullPath"
           class="sidebar-menu"
@@ -92,6 +92,10 @@
                 <el-icon class="sub-icon"><Monitor /></el-icon>
                 <span>测量录入</span>
               </el-menu-item>
+              <el-menu-item index="/doctor-medical-histories" class="sub-menu-item">
+                <el-icon class="sub-icon"><FirstAidKit /></el-icon>
+                <span>居民健康史</span>
+              </el-menu-item>
               <el-menu-item index="/health-assessments" class="sub-menu-item">
                 <el-icon class="sub-icon"><Guide /></el-icon>
                 <span>健康评估</span>
@@ -111,9 +115,35 @@
                 <span>随访记录</span>
               </el-menu-item>
             </el-sub-menu>
+            <el-sub-menu index="clinical-group">
+              <template #title>
+                <el-icon><FirstAidKit /></el-icon>
+                <span>诊疗记录管理</span>
+              </template>
+              <el-menu-item index="/doctor-visits" class="sub-menu-item">
+                <el-icon class="sub-icon"><List /></el-icon>
+                <span>就诊记录</span>
+              </el-menu-item>
+              <el-menu-item index="/doctor-medications" class="sub-menu-item">
+                <el-icon class="sub-icon"><Management /></el-icon>
+                <span>用药记录</span>
+              </el-menu-item>
+              <el-menu-item index="/doctor-vaccinations" class="sub-menu-item">
+                <el-icon class="sub-icon"><Check /></el-icon>
+                <span>疫苗接种</span>
+              </el-menu-item>
+            </el-sub-menu>
             <el-menu-item index="/alerts">
               <el-icon><Warning /></el-icon>
               <span>预警中心</span>
+            </el-menu-item>
+            <el-menu-item index="/knowledge">
+              <el-icon><Reading /></el-icon>
+              <span>健康知识库</span>
+            </el-menu-item>
+            <el-menu-item index="/intervention-effect">
+              <el-icon><TrendCharts /></el-icon>
+              <span>干预效果评估</span>
             </el-menu-item>
           </template>
 
@@ -178,6 +208,7 @@
 </template>
 
 <script setup>
+import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "../store/auth";
 import logoImg from "../assets/社区健康档案管理系统logo设计.png";
@@ -192,6 +223,26 @@ import {
 const router = useRouter();
 const auth = useAuthStore();
 
+const roleName = computed(() => {
+  const roles = {
+    'ADMIN': '系统管理员',
+    'DOCTOR': '社区医生',
+    'RESIDENT': '居民',
+    'PUBLIC_HEALTH_MANAGER': '公共卫生管理者'
+  };
+  return roles[auth.role] || auth.role;
+});
+
+const roleType = computed(() => {
+  const types = {
+    'ADMIN': 'danger',
+    'DOCTOR': 'primary',
+    'RESIDENT': 'success',
+    'PUBLIC_HEALTH_MANAGER': 'warning'
+  };
+  return types[auth.role] || 'info';
+});
+
 const onLogout = () => {
   auth.logout();
   router.push("/login");
@@ -200,16 +251,15 @@ const onLogout = () => {
 
 <style scoped>
 .header {
-  background: #ffffff;
-  color: #2f4056; /* 深蓝灰色 (47, 64, 86) */
-  border-bottom: 1px solid #edf2f7;
+  background-color: #ffffff;
+  border-bottom: 1px solid #f0f0f0;
   display: flex;
-  align-items: center;
   justify-content: space-between;
+  align-items: center;
   padding: 0 24px;
   height: 64px !important;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
-  z-index: 10;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  z-index: 100;
 }
 
 .header-left {
@@ -219,160 +269,76 @@ const onLogout = () => {
 }
 
 .logo-img {
-  height: 36px;
+  height: 40px;
   width: auto;
-  object-fit: contain;
 }
 
 .system-title {
-  font-size: 18px;
-  font-weight: 700;
-  color: #1aa094; /* 翡翠绿 (26, 160, 148) */
-  letter-spacing: -0.2px;
+  font-size: 20px;
+  font-weight: 600;
+  color: #2f4056;
+  letter-spacing: 0.5px;
 }
 
 .user-info {
   display: flex;
   align-items: center;
   gap: 16px;
-  font-size: 14px;
 }
 
 .user-name {
-  font-weight: 600;
-  color: #2f4056;
+  font-weight: 500;
+  color: #606266;
 }
 
 .aside {
-  background: #2f4056; /* 深蓝灰色主题背景 */
-  border-right: none;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 4px 0 10px rgba(0, 0, 0, 0.05);
+  background-color: #2f4056;
+  transition: width 0.3s ease;
+  box-shadow: 2px 0 8px rgba(0,0,0,0.1);
 }
 
 .sidebar-menu {
+  height: calc(100vh - 64px);
   border-right: none;
-  padding: 16px 12px;
-  background: transparent;
+  background-color: #2f4056;
 }
 
 :deep(.el-menu) {
   background-color: transparent;
+  border-right: none;
 }
 
 :deep(.el-menu-item) {
-  height: 48px;
-  line-height: 48px;
-  margin-bottom: 4px; /* 同步间距 */
-  border-radius: 8px;
   color: rgba(255, 255, 255, 0.7);
-  font-size: 14px;
-  transition: all 0.3s;
 }
 
 :deep(.el-sub-menu__title) {
-  height: 48px;
-  line-height: 48px;
-  margin-bottom: 4px; /* 同步间距 */
-  border-radius: 8px;
   color: rgba(255, 255, 255, 0.7) !important;
-  font-size: 14px;
-  transition: all 0.3s;
 }
 
-:deep(.el-sub-menu.is-active .el-sub-menu__title) {
-  color: #ffffff !important;
-}
-
-:deep(.el-sub-menu.is-active .el-sub-menu__title span) {
-  font-weight: 600;
-}
-
-:deep(.el-sub-menu.is-active .el-sub-menu__title .el-icon) {
-  color: #1aa094;
-}
-
-:deep(.el-sub-menu__title span) {
-  font-weight: 500; /* 与一级菜单保持一致 */
-}
-
-/* 子菜单项样式 */
-:deep(.sub-menu-item) {
-  height: 40px !important; /* 子菜单项高度稍低 */
-  line-height: 40px !important;
-  margin-left: 12px; /* 缩进 */
-  margin-bottom: 4px;
-  font-size: 13px; /* 子菜单字体稍微小一点，增加层次感 */
-  opacity: 0.85;
-}
-
-:deep(.sub-icon) {
-  font-size: 16px !important; /* 子菜单图标更小 */
-  margin-right: 8px !important;
-}
-
-:deep(.el-menu-item .el-icon), :deep(.el-sub-menu__title .el-icon) {
-  margin-right: 12px;
-  font-size: 18px;
-  color: rgba(255, 255, 255, 0.5);
-  transition: all 0.3s;
-}
-
-:deep(.el-menu-item:hover), :deep(.sub-menu-item:hover) {
+:deep(.el-menu-item:hover), :deep(.el-sub-menu__title:hover) {
   background-color: rgba(255, 255, 255, 0.1) !important;
   color: #ffffff !important;
-  opacity: 1;
-}
-
-:deep(.el-menu-item:hover .el-icon), :deep(.el-sub-menu__title:hover .el-icon), :deep(.sub-menu-item:hover .sub-icon) {
-  color: #1aa094;
-  transform: scale(1.1);
 }
 
 :deep(.el-menu-item.is-active) {
-  background-color: #1aa094 !important; /* 翡翠绿激活色 */
+  background-color: #1aa094 !important;
   color: #ffffff !important;
-  box-shadow: 0 4px 12px rgba(26, 160, 148, 0.3);
   font-weight: 600;
-  opacity: 1;
 }
 
-:deep(.sub-menu-item.is-active) {
-  margin-left: 12px;
-  background-color: rgba(26, 160, 148, 0.15) !important; /* 子菜单激活时使用浅色背景 */
-  color: #1aa094 !important;
-  box-shadow: none; /* 去掉子菜单激活时的阴影，显得更轻盈 */
-  border-left: 3px solid #1aa094;
-  border-radius: 0 8px 8px 0;
+.sub-menu-item {
+  background-color: rgba(0, 0, 0, 0.2) !important;
+  padding-left: 50px !important;
 }
 
-:deep(.el-menu-item.is-active .el-icon), :deep(.sub-menu-item.is-active .sub-icon) {
-  color: #ffffff;
-}
-
-:deep(.sub-menu-item.is-active .sub-icon) {
-  color: #1aa094;
+.sub-icon {
+  font-size: 16px;
+  margin-right: 8px;
 }
 
 .main-content {
-  background: #f0f2f5; /* 稍微深一点点的灰色背景，增加层次感 */
   padding: 24px;
-  overflow-x: hidden;
-}
-
-/* 页面切换动画 - 更加丝滑 */
-.fade-slide-enter-active,
-.fade-slide-leave-active {
-  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.fade-slide-enter-from {
-  opacity: 0;
-  transform: translateY(15px);
-}
-
-.fade-slide-leave-to {
-  opacity: 0;
-  transform: translateY(-15px);
+  background-color: #f5f7fa;
 }
 </style>

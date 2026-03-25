@@ -19,7 +19,13 @@
             <el-tag v-else type="info" effect="plain" class="archive-no-tag">未建档</el-tag>
           </div>
           <div class="header-right">
-            <el-button v-if="profile.id" type="primary" plain @click="handleEditClick" class="edit-btn">
+            <el-button v-if="profile.id && activeTab === 'measurements'" type="primary" @click="showMeasurementDialog = true" class="edit-btn">
+              <el-icon><Plus /></el-icon> 新增测量记录
+            </el-button>
+            <el-button v-else-if="profile.id && activeTab === 'history'" type="primary" @click="openHistoryDialog" class="edit-btn">
+              <el-icon><Edit /></el-icon> {{ medicalHistories.length > 0 ? "修改健康史" : "新增健康史" }}
+            </el-button>
+            <el-button v-else-if="profile.id" type="primary" plain @click="handleEditClick" class="edit-btn">
               <el-icon><Edit /></el-icon> 修改个人信息
             </el-button>
             <el-button v-else type="primary" @click="showCreateDialog = true" class="create-btn">
@@ -45,8 +51,9 @@
                 </el-descriptions-item>
                 <el-descriptions-item label="身份证号">{{ profile.idCard }}</el-descriptions-item>
                 <el-descriptions-item label="出生日期">{{ profile.birthDate }}</el-descriptions-item>
+                <el-descriptions-item label="联系方式">{{ profile.phone || "暂无" }}</el-descriptions-item>
                 <el-descriptions-item label="职业">{{ profile.occupation || '暂无' }}</el-descriptions-item>
-                <el-descriptions-item label="建档日期">{{ profile.archiveDate }}</el-descriptions-item>
+                <el-descriptions-item label="建档日期">{{ formatFriendlyDate(profile.archiveDate) }}</el-descriptions-item>
                 <el-descriptions-item label="家庭住址" :span="2">{{ profile.address }}</el-descriptions-item>
                 <el-descriptions-item label="建档机构" :span="2">
                   <el-tag type="info" size="small">{{ profile.archiveOrg }}</el-tag>
@@ -58,39 +65,118 @@
           <!-- 健康史 (既往史等) -->
           <el-tab-pane name="history">
             <div class="tab-content animate-fade-in">
-              <el-table :data="medicalHistories" style="width: 100%" border stripe>
-                <el-table-column prop="diseaseName" label="疾病名称" width="150" />
-                <el-table-column prop="diagnosedDate" label="确诊时间" width="120" />
-                <el-table-column prop="treatmentStatus" label="治疗情况" />
-                <el-table-column prop="familyDisease" label="家族史" />
-                <el-table-column prop="allergen" label="过敏史" />
-                <el-table-column label="生活习惯" width="200">
-                  <template #default="{ row }">
-                    <div class="habit-item">吸烟: <el-tag size="small" :type="row.smokingHabit ? 'warning' : 'info'">{{ row.smokingHabit || '无' }}</el-tag></div>
-                    <div class="habit-item">饮酒: <el-tag size="small" :type="row.drinkingHabit ? 'warning' : 'info'">{{ row.drinkingHabit || '无' }}</el-tag></div>
-                  </template>
-                </el-table-column>
-              </el-table>
+              <el-alert
+                title="录入说明"
+                type="info"
+                :closable="false"
+                description="健康史支持居民自行补充，也支持社区医生代为录入。系统会记录录入来源。"
+                show-icon
+                style="margin-bottom: 12px"
+              />
+              <el-empty v-if="medicalHistories.length === 0" description="暂无健康史记录" :image-size="100" />
+              <el-card v-else class="history-card">
+                <template #header>
+                  <div class="history-card-header">
+                    <span>健康史记录</span>
+                    <el-tag size="small" type="info">{{ formatSourceType(medicalHistories[0].sourceType) }}</el-tag>
+                  </div>
+                </template>
+                <el-descriptions :column="2" border class="custom-descriptions">
+                  <el-descriptions-item label="过往疾病" :span="2">
+                    <div v-if="(medicalHistories[0].diseases || []).length > 0" class="family-history-list">
+                      <div v-for="(d, i) in medicalHistories[0].diseases" :key="`dis-${i}`" class="family-history-item">
+                        <span class="family-relation">{{ d.diseaseName }}</span>
+                        <span class="family-sep">|</span>
+                        <span class="family-disease">{{ d.treatmentStatus || "治疗情况未填" }}</span>
+                        <span class="family-sep">|</span>
+                        <span class="family-disease">{{ d.checkedAt || "检查时间未填" }}</span>
+                      </div>
+                    </div>
+                    <span v-else>无</span>
+                  </el-descriptions-item>
+                  <el-descriptions-item label="遗传病史" :span="2">
+                    <div v-if="(medicalHistories[0].geneticHistories || []).length > 0" class="family-history-list">
+                      <div v-for="(pair, pairIdx) in medicalHistories[0].geneticHistories" :key="`pair-${pairIdx}`" class="family-history-item">
+                        <span class="family-relation">{{ pair.relationToResident || "未知关系" }}</span>
+                        <span class="family-sep">:</span>
+                        <span class="family-disease">{{ pair.diseaseName || "未填写病症" }}</span>
+                      </div>
+                    </div>
+                    <span v-else>无</span>
+                  </el-descriptions-item>
+                  <el-descriptions-item label="过敏史" :span="2">
+                    <div v-if="(medicalHistories[0].allergies || []).length > 0" class="family-history-list">
+                      <div v-for="(a, idx) in medicalHistories[0].allergies" :key="`all-${idx}`" class="family-history-item">
+                        <span class="family-relation">{{ a.allergen || "未填过敏物质" }}</span>
+                        <span class="family-sep">:</span>
+                        <span class="family-disease">{{ a.allergicReaction || "未填过敏反应" }}</span>
+                      </div>
+                    </div>
+                    <span v-else>无</span>
+                  </el-descriptions-item>
+                  <el-descriptions-item label="吸烟习惯">{{ medicalHistories[0].smokingHabit || "无" }}</el-descriptions-item>
+                  <el-descriptions-item label="饮酒习惯">{{ medicalHistories[0].drinkingHabit || "无" }}</el-descriptions-item>
+                  <el-descriptions-item label="饮食习惯">{{ medicalHistories[0].dietHabit || "无" }}</el-descriptions-item>
+                  <el-descriptions-item label="运动习惯">{{ medicalHistories[0].exerciseHabit || "无" }}</el-descriptions-item>
+                </el-descriptions>
+              </el-card>
             </div>
           </el-tab-pane>
 
           <!-- 健康测量记录 -->
           <el-tab-pane name="measurements">
             <div class="tab-content animate-fade-in">
+              <el-alert
+                title="录入说明"
+                type="info"
+                :closable="false"
+                description="测量记录支持居民自行录入，也支持社区医生代录。系统会自动区分录入来源。"
+                show-icon
+                style="margin-bottom: 12px"
+              />
               <el-table :data="measurements" style="width: 100%" border stripe>
-                <el-table-column prop="measuredAt" label="测量时间" width="180" />
+                <el-table-column label="测量时间" width="180">
+                  <template #default="{ row }">
+                    {{ formatFriendlyDateTime(row.measuredAt) }}
+                  </template>
+                </el-table-column>
                 <el-table-column prop="location" label="测量地点" />
                 <el-table-column label="血压 (mmHg)">
                   <template #default="{ row }">
-                    <span class="bp-value">{{ row.systolicBp }} / {{ row.diastolicBp }}</span>
+                    <span class="bp-value">
+                      <span :class="{ 'text-danger': isSystolicAbnormal(row) }">{{ row.systolicBp }}</span>
+                      /
+                      <span :class="{ 'text-danger': isDiastolicAbnormal(row) }">{{ row.diastolicBp }}</span>
+                    </span>
                   </template>
                 </el-table-column>
                 <el-table-column prop="bloodSugar" label="血糖 (mmol/L)">
                   <template #default="{ row }">
-                    <span :class="{'text-danger': row.bloodSugar > 7}">{{ row.bloodSugar }}</span>
+                    <span :class="{ 'text-danger': isBloodSugarAbnormal(row) }">{{ row.bloodSugar }}</span>
                   </template>
                 </el-table-column>
-                <el-table-column prop="heartRate" label="心率 (次/分)" />
+                <el-table-column prop="bloodLipid" label="血脂 (mmol/L)">
+                  <template #default="{ row }">
+                    <span :class="{ 'text-danger': isBloodLipidAbnormal(row) }">{{ row.bloodLipid }}</span>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="heartRate" label="心率 (次/分)">
+                  <template #default="{ row }">
+                    <span :class="{ 'text-danger': isHeartRateAbnormal(row) }">{{ row.heartRate }}</span>
+                  </template>
+                </el-table-column>
+                <el-table-column label="状态" width="90" align="center">
+                  <template #default="{ row }">
+                    <el-tag :type="isMeasurementAbnormal(row) ? 'danger' : 'success'" effect="dark">
+                      {{ isMeasurementAbnormal(row) ? "异常" : "正常" }}
+                    </el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="sourceType" label="录入来源" width="120">
+                  <template #default="{ row }">
+                    <el-tag size="small" type="info">{{ formatSourceType(row.sourceType) }}</el-tag>
+                  </template>
+                </el-table-column>
                 <el-table-column label="体格">
                   <template #default="{ row }">
                     <el-tooltip :content="'BMI: ' + (row.weightKg / ((row.heightCm/100) * (row.heightCm/100))).toFixed(1)">
@@ -106,7 +192,11 @@
           <el-tab-pane name="visits">
             <div class="tab-content animate-fade-in">
               <el-table :data="visits" style="width: 100%" border stripe>
-                <el-table-column prop="visitTime" label="就诊时间" width="180" />
+                <el-table-column label="就诊时间" width="180">
+                  <template #default="{ row }">
+                    {{ formatFriendlyDateTime(row.visitTime) }}
+                  </template>
+                </el-table-column>
                 <el-table-column prop="organization" label="就诊机构" />
                 <el-table-column prop="diagnosis" label="诊断结果" />
                 <el-table-column prop="prescription" label="处方" show-overflow-tooltip />
@@ -137,7 +227,11 @@
             <div class="tab-content animate-fade-in">
               <el-table :data="vaccinations" style="width: 100%" border stripe>
                 <el-table-column prop="vaccineName" label="疫苗名称" />
-                <el-table-column prop="vaccinatedAt" label="接种时间" width="180" />
+                <el-table-column label="接种时间" width="180">
+                  <template #default="{ row }">
+                    {{ formatFriendlyDate(row.vaccinatedAt) }}
+                  </template>
+                </el-table-column>
                 <el-table-column prop="institution" label="接种机构" />
                 <el-table-column prop="batchNo" label="批号" />
               </el-table>
@@ -150,7 +244,7 @@
               <el-table :data="assessments" style="width: 100%" border stripe>
                 <el-table-column label="评估时间" width="180">
                   <template #default="{ row }">
-                    {{ formatDateTime(row.assessmentDate) }}
+                    {{ formatFriendlyDateTime(row.assessmentDate) }}
                   </template>
                 </el-table-column>
                 <el-table-column label="健康评分" width="100" align="center">
@@ -211,7 +305,7 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="身份证号" prop="idCard">
-              <el-input v-model="createForm.idCard" placeholder="18位身份证号" maxlength="18" />
+              <el-input v-model="createForm.idCard" placeholder="18位身份证号（选填，仅用于健康档案）" maxlength="18" />
             </el-form-item>
           </el-col>
         </el-row>
@@ -238,6 +332,9 @@
             </el-form-item>
           </el-col>
         </el-row>
+        <el-form-item label="联系方式" prop="phone">
+          <el-input v-model="createForm.phone" maxlength="30" placeholder="手机号或固定电话（选填）" />
+        </el-form-item>
 
         <el-form-item label="现住址" prop="address">
           <el-input v-model="createForm.address" type="textarea" :rows="2" placeholder="详细居住地址" />
@@ -290,8 +387,8 @@
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="身份证号 (不可修改)">
-              <el-input v-model="editForm.idCard" disabled />
+            <el-form-item label="身份证号" prop="idCard">
+              <el-input v-model="editForm.idCard" placeholder="18位身份证号（选填，仅用于健康档案）" maxlength="18" />
             </el-form-item>
           </el-col>
         </el-row>
@@ -318,6 +415,9 @@
             </el-form-item>
           </el-col>
         </el-row>
+        <el-form-item label="联系方式" prop="phone">
+          <el-input v-model="editForm.phone" maxlength="30" placeholder="手机号或固定电话（选填）" />
+        </el-form-item>
 
         <el-form-item label="现住址" prop="address">
           <el-input v-model="editForm.address" type="textarea" :rows="2" placeholder="详细居住地址" />
@@ -345,6 +445,152 @@
         </div>
       </template>
     </el-dialog>
+
+    <el-dialog
+      v-model="showMeasurementDialog"
+      title="新增测量记录"
+      width="560px"
+      destroy-on-close
+    >
+      <el-form :model="measurementForm" label-width="110px">
+        <el-form-item label="测量时间">
+          <el-date-picker v-model="measurementForm.measuredAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="测量地点">
+          <el-input v-model="measurementForm.location" />
+        </el-form-item>
+        <el-form-item label="收缩压">
+          <el-input-number v-model="measurementForm.systolicBp" :min="40" :max="250" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="舒张压">
+          <el-input-number v-model="measurementForm.diastolicBp" :min="30" :max="180" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="血糖">
+          <el-input-number v-model="measurementForm.bloodSugar" :step="0.1" :precision="1" :min="1" :max="40" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="心率">
+          <el-input-number v-model="measurementForm.heartRate" :min="30" :max="220" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="身高(cm)">
+          <el-input-number v-model="measurementForm.heightCm" :step="0.1" :precision="1" :min="50" :max="250" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="体重(kg)">
+          <el-input-number v-model="measurementForm.weightKg" :step="0.1" :precision="1" :min="10" :max="300" style="width: 100%" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showMeasurementDialog = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleCreateMeasurement">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="showHistoryDialog"
+      :title="historyDialogMode === 'edit' ? '修改健康史' : '新增健康史'"
+      width="560px"
+      destroy-on-close
+    >
+      <el-form :model="historyForm" label-width="110px">
+        <el-form-item label="过往疾病">
+          <div class="family-history-editor">
+            <div v-for="(item, idx) in diseaseItems" :key="`disease-${idx}`" class="family-history-row">
+              <el-input
+                v-model="item.diseaseName"
+                placeholder="疾病名称（如：高血压）"
+                style="width: 32%"
+              />
+              <el-input
+                v-model="item.treatmentStatus"
+                placeholder="治疗情况（可选）"
+                style="width: 32%"
+              />
+              <el-date-picker
+                v-model="item.checkedAt"
+                type="date"
+                value-format="YYYY-MM-DD"
+                placeholder="检查时间"
+                style="width: 28%"
+              />
+              <el-button
+                v-if="diseaseItems.length > 1"
+                type="danger"
+                plain
+                @click="removeDiseaseItem(idx)"
+              >
+                删除
+              </el-button>
+            </div>
+            <el-button type="primary" link @click="addDiseaseItem">+ 新增一项疾病</el-button>
+          </div>
+        </el-form-item>
+        <el-form-item label="遗传病史">
+          <div class="family-history-editor">
+            <div v-for="(item, idx) in geneticItems" :key="idx" class="family-history-row">
+              <el-input
+                v-model="item.relationToResident"
+                placeholder="家族关系（如：父亲）"
+                style="width: 42%"
+              />
+              <el-input
+                v-model="item.diseaseName"
+                placeholder="对应病症（如：高血压）"
+                style="width: 46%"
+              />
+              <el-button
+                v-if="geneticItems.length > 1"
+                type="danger"
+                plain
+                @click="removeGeneticItem(idx)"
+              >
+                删除
+              </el-button>
+            </div>
+            <el-button type="primary" link @click="addGeneticItem">+ 新增一条遗传病史</el-button>
+          </div>
+        </el-form-item>
+        <el-form-item label="过敏史">
+          <div class="family-history-editor">
+            <div v-for="(item, idx) in allergyItems" :key="`allergy-${idx}`" class="family-history-row">
+              <el-input
+                v-model="item.allergen"
+                placeholder="过敏物质（如：花粉）"
+                style="width: 42%"
+              />
+              <el-input
+                v-model="item.allergicReaction"
+                placeholder="过敏反应（如：皮疹）"
+                style="width: 46%"
+              />
+              <el-button
+                v-if="allergyItems.length > 1"
+                type="danger"
+                plain
+                @click="removeAllergyItem(idx)"
+              >
+                删除
+              </el-button>
+            </div>
+            <el-button type="primary" link @click="addAllergyItem">+ 新增一条过敏史</el-button>
+          </div>
+        </el-form-item>
+        <el-form-item label="吸烟习惯">
+          <el-input v-model="historyForm.smokingHabit" placeholder="如：每日10支，已戒烟2年" />
+        </el-form-item>
+        <el-form-item label="饮酒习惯">
+          <el-input v-model="historyForm.drinkingHabit" placeholder="如：每周1-2次少量饮酒" />
+        </el-form-item>
+        <el-form-item label="饮食习惯">
+          <el-input v-model="historyForm.dietHabit" placeholder="如：低盐低脂、高糖饮食等" />
+        </el-form-item>
+        <el-form-item label="运动习惯">
+          <el-input v-model="historyForm.exerciseHabit" placeholder="如：每周快走3次，每次30分钟" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showHistoryDialog = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleSaveHistory">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -352,6 +598,7 @@
 import { ref, reactive, onMounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
+import { formatFriendlyDate, formatFriendlyDateTime } from "../utils/datetime";
 import { 
   UserFilled, Plus, Right, Edit
 } from "@element-plus/icons-vue";
@@ -367,6 +614,10 @@ const activeTab = ref("basic");
 const profile = ref({});
 const showCreateDialog = ref(false);
 const showEditDialog = ref(false);
+const showMeasurementDialog = ref(false);
+const showHistoryDialog = ref(false);
+const historyDialogMode = ref("create");
+const currentHistoryId = ref(null);
 const createFormRef = ref(null);
 const editFormRef = ref(null);
 
@@ -378,16 +629,61 @@ const medications = ref([]);
 const vaccinations = ref([]);
 const assessments = ref([]);
 
-const formatDateTime = (dateStr) => {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  const h = String(date.getHours()).padStart(2, "0");
-  const min = String(date.getMinutes()).padStart(2, "0");
-  const s = String(date.getSeconds()).padStart(2, "0");
-  return `${y}-${m}-${d} ${h}:${min}:${s}`;
+const measurementForm = reactive({
+  measuredAt: new Date().toISOString().slice(0, 19),
+  location: "家庭",
+  systolicBp: 120,
+  diastolicBp: 80,
+  bloodSugar: 5.2,
+  heartRate: 75,
+  bloodLipid: 1.5,
+  heightCm: 170,
+  weightKg: 65
+});
+
+const historyForm = reactive({
+  smokingHabit: "",
+  drinkingHabit: "",
+  dietHabit: "",
+  exerciseHabit: ""
+});
+const diseaseItems = ref([{ diseaseName: "", treatmentStatus: "", checkedAt: "" }]);
+const geneticItems = ref([{ diseaseName: "", relationToResident: "" }]);
+const allergyItems = ref([{ allergen: "", allergicReaction: "" }]);
+
+const resetHistoryForm = () => {
+  Object.assign(historyForm, {
+    smokingHabit: "",
+    drinkingHabit: "",
+    dietHabit: "",
+    exerciseHabit: ""
+  });
+  diseaseItems.value = [{ diseaseName: "", treatmentStatus: "", checkedAt: "" }];
+  geneticItems.value = [{ diseaseName: "", relationToResident: "" }];
+  allergyItems.value = [{ allergen: "", allergicReaction: "" }];
+};
+
+const getFamilyHistoryPairs = (item) => item?.geneticHistories || [];
+const addDiseaseItem = () => diseaseItems.value.push({ diseaseName: "", treatmentStatus: "", checkedAt: "" });
+const removeDiseaseItem = (idx) => {
+  diseaseItems.value.splice(idx, 1);
+  if (diseaseItems.value.length === 0) {
+    diseaseItems.value.push({ diseaseName: "", treatmentStatus: "", checkedAt: "" });
+  }
+};
+const addGeneticItem = () => geneticItems.value.push({ diseaseName: "", relationToResident: "" });
+const removeGeneticItem = (idx) => {
+  geneticItems.value.splice(idx, 1);
+  if (geneticItems.value.length === 0) {
+    geneticItems.value.push({ diseaseName: "", relationToResident: "" });
+  }
+};
+const addAllergyItem = () => allergyItems.value.push({ allergen: "", allergicReaction: "" });
+const removeAllergyItem = (idx) => {
+  allergyItems.value.splice(idx, 1);
+  if (allergyItems.value.length === 0) {
+    allergyItems.value.push({ allergen: "", allergicReaction: "" });
+  }
 };
 
 const getScoreTag = (score) => {
@@ -402,9 +698,34 @@ const formatLevel = (level) => {
   return map[level] || level;
 };
 
+const formatSourceType = (sourceType) => {
+  const map = {
+    RESIDENT_SELF: "居民自录",
+    DOCTOR_ENTRY: "医生录入",
+    MANUAL: "手动录入",
+    SYNC: "设备同步"
+  };
+  return map[sourceType] || "未知来源";
+};
+
+const isSystolicAbnormal = (row) => row?.systolicBp != null && (row.systolicBp > 140 || row.systolicBp < 90);
+const isDiastolicAbnormal = (row) => row?.diastolicBp != null && (row.diastolicBp > 90 || row.diastolicBp < 60);
+const isBloodSugarAbnormal = (row) => row?.bloodSugar != null && (Number(row.bloodSugar) > 6.1 || Number(row.bloodSugar) < 3.9);
+const isBloodLipidAbnormal = (row) => row?.bloodLipid != null && Number(row.bloodLipid) > 5.2;
+const isHeartRateAbnormal = (row) => row?.heartRate != null && (row.heartRate > 100 || row.heartRate < 60);
+const isMeasurementAbnormal = (row) => (
+  isSystolicAbnormal(row)
+  || isDiastolicAbnormal(row)
+  || isBloodSugarAbnormal(row)
+  || isBloodLipidAbnormal(row)
+  || isHeartRateAbnormal(row)
+  || row?.alertFlag === true
+);
+
 // 建立档案表单
 const createForm = reactive({
   idCard: "",
+  phone: "",
   name: "",
   gender: "男",
   birthDate: "",
@@ -418,6 +739,7 @@ const createForm = reactive({
 const editForm = reactive({
   name: "",
   idCard: "",
+  phone: "",
   gender: "",
   birthDate: "",
   address: "",
@@ -425,11 +747,20 @@ const editForm = reactive({
   archiveOrg: ""
 });
 
+const validateIdCardLength = (_rule, value, callback) => {
+  if (!value || !String(value).trim()) return callback();
+  const idCard = String(value).trim();
+  if (idCard.length !== 15 && idCard.length !== 18) {
+    return callback(new Error("身份证号长度需为15位或18位"));
+  }
+  if (!/(^\d{15}$)|(^\d{18}$)|(^\d{17}(\d|X|x)$)/.test(idCard)) {
+    return callback(new Error("身份证号格式不正确"));
+  }
+  callback();
+};
+
 const createRules = {
-  idCard: [
-    { required: true, message: "请输入身份证号", trigger: "blur" },
-    { pattern: /(^\d{15}$)|(^\d{18}$)|(^\d{17}(\d|X|x)$)/, message: "身份证号格式不正确", trigger: "blur" }
-  ],
+  idCard: [{ validator: validateIdCardLength, trigger: "blur" }],
   name: [{ required: true, message: "请输入姓名", trigger: "blur" }],
   gender: [{ required: true, message: "请选择性别", trigger: "change" }],
   birthDate: [{ required: true, message: "请选择出生日期", trigger: "change" }],
@@ -461,11 +792,10 @@ const handleCreate = async () => {
     if (valid) {
       submitting.value = true;
       try {
-        const res = await residentApi.createMe(createForm);
+        await residentApi.createMe(createForm);
         ElMessage.success("档案建立成功！");
         showCreateDialog.value = false;
-        profile.value = res.data;
-        fetchSubData("basic");
+        await fetchProfile();
       } catch (error) {
         ElMessage.error(error.message || "建立档案失败");
       } finally {
@@ -480,6 +810,34 @@ const handleUpdate = async () => {
   
   await editFormRef.value.validate(async (valid) => {
     if (valid) {
+      // 检查是否有空值字段
+      const emptyFields = [];
+      if (!editForm.name) emptyFields.push('姓名');
+      if (!editForm.idCard) emptyFields.push('身份证号');
+      if (!editForm.phone) emptyFields.push('联系方式');
+      if (!editForm.gender) emptyFields.push('性别');
+      if (!editForm.birthDate) emptyFields.push('出生日期');
+      if (!editForm.address) emptyFields.push('家庭住址');
+      if (!editForm.occupation) emptyFields.push('职业');
+      if (!editForm.archiveOrg) emptyFields.push('建档机构');
+      
+      // 如果有空值字段，向用户确认
+      if (emptyFields.length > 0) {
+        try {
+          await ElMessageBox.confirm(
+            `以下字段为空：${emptyFields.join('、')}，是否确认保存？`,
+            '确认保存',
+            {
+              confirmButtonText: '确认',
+              cancelButtonText: '取消',
+              type: 'warning'
+            }
+          );
+        } catch {
+          return; // 用户取消保存
+        }
+      }
+      
       submitting.value = true;
       try {
         const res = await residentApi.updateMe(editForm);
@@ -500,6 +858,7 @@ const handleEditClick = () => {
   Object.assign(editForm, {
     name: profile.value.name,
     idCard: profile.value.idCard,
+    phone: profile.value.phone,
     gender: (profile.value.gender === 'M' || profile.value.gender === '男') ? '男' : (profile.value.gender === 'F' || profile.value.gender === '女' ? '女' : profile.value.gender),
     birthDate: profile.value.birthDate,
     address: profile.value.address,
@@ -509,6 +868,126 @@ const handleEditClick = () => {
   showEditDialog.value = true;
 };
 
+const openHistoryDialog = () => {
+  const hasHistory = medicalHistories.value.length > 0;
+  historyDialogMode.value = hasHistory ? "edit" : "create";
+  if (hasHistory) {
+    const current = medicalHistories.value[0];
+    currentHistoryId.value = current.id;
+    Object.assign(historyForm, {
+      smokingHabit: current.smokingHabit || "",
+      drinkingHabit: current.drinkingHabit || "",
+      dietHabit: current.dietHabit || "",
+      exerciseHabit: current.exerciseHabit || ""
+    });
+    diseaseItems.value = (current.diseases || []).map((d) => ({
+      diseaseName: d.diseaseName || "",
+      treatmentStatus: d.treatmentStatus || "",
+      checkedAt: d.checkedAt || ""
+    }));
+    geneticItems.value = (current.geneticHistories || []).map((g) => ({
+      diseaseName: g.diseaseName || "",
+      relationToResident: g.relationToResident || ""
+    }));
+    allergyItems.value = (current.allergies || []).map((a) => ({
+      allergen: a.allergen || "",
+      allergicReaction: a.allergicReaction || ""
+    }));
+  } else {
+    currentHistoryId.value = null;
+    resetHistoryForm();
+  }
+  showHistoryDialog.value = true;
+};
+
+const handleCreateMeasurement = async () => {
+  submitting.value = true;
+  try {
+    await measurementApi.create({
+      ...measurementForm,
+      sourceType: "RESIDENT_SELF"
+    });
+    ElMessage.success("测量记录保存成功");
+    showMeasurementDialog.value = false;
+    measurements.value = [];
+    await fetchSubData("measurements");
+  } catch (error) {
+    ElMessage.error(error.message || "保存测量记录失败");
+  } finally {
+    submitting.value = false;
+  }
+};
+
+const handleSaveHistory = async () => {
+  const diseases = diseaseItems.value
+    .map((i) => ({
+      diseaseName: String(i.diseaseName || "").trim(),
+      treatmentStatus: String(i.treatmentStatus || "").trim(),
+      checkedAt: i.checkedAt ? i.checkedAt.split('T')[0] : null
+    }))
+    .filter((i) => i.diseaseName);
+  
+  // 检查是否所有字段都为空
+  const hasNoDiseases = diseases.length === 0;
+  const hasNoGeneticHistories = geneticItems.value.every(item => !item.diseaseName || !item.relationToResident);
+  const hasNoAllergies = allergyItems.value.every(item => !item.allergen);
+  const hasNoHabits = !historyForm.smokingHabit && !historyForm.drinkingHabit && !historyForm.dietHabit && !historyForm.exerciseHabit;
+  
+  if (hasNoDiseases && hasNoGeneticHistories && hasNoAllergies && hasNoHabits) {
+    try {
+      await ElMessageBox.confirm(
+        '您未填写任何健康史信息，是否确认保存空记录？',
+        '确认保存',
+        {
+          confirmButtonText: '确认',
+          cancelButtonText: '取消',
+          type: 'warning'
+        }
+      );
+    } catch {
+      return; // 用户取消保存
+    }
+  }
+  
+  submitting.value = true;
+  try {
+    const geneticHistories = geneticItems.value
+      .map((i) => ({
+        diseaseName: String(i.diseaseName || "").trim(),
+        relationToResident: String(i.relationToResident || "").trim()
+      }))
+      .filter((i) => i.diseaseName && i.relationToResident);
+    const allergies = allergyItems.value
+      .map((i) => ({
+        allergen: String(i.allergen || "").trim(),
+        allergicReaction: String(i.allergicReaction || "").trim()
+      }))
+      .filter((i) => i.allergen);
+    const payload = {
+      ...historyForm,
+      diseases,
+      geneticHistories,
+      allergies,
+      sourceType: "RESIDENT_SELF"
+    };
+    if (historyDialogMode.value === "edit" && currentHistoryId.value) {
+      await medicalHistoryApi.updateMe(currentHistoryId.value, payload);
+      ElMessage.success("健康史修改成功");
+    } else {
+      await medicalHistoryApi.create(payload);
+      ElMessage.success("健康史保存成功");
+    }
+    showHistoryDialog.value = false;
+    resetHistoryForm();
+    medicalHistories.value = [];
+    await fetchSubData("history");
+  } catch (error) {
+    ElMessage.error(error.message || "保存健康史失败");
+  } finally {
+    submitting.value = false;
+  }
+};
+
 const fetchSubData = async (tabName) => {
   const residentId = profile.value.id;
   if (!residentId) return;
@@ -516,7 +995,7 @@ const fetchSubData = async (tabName) => {
   try {
     if (tabName === 'history' && medicalHistories.value.length === 0) {
       const res = await medicalHistoryApi.me();
-      medicalHistories.value = res.data;
+      medicalHistories.value = (res.data || []).slice(0, 1);
     } else if (tabName === 'measurements' && measurements.value.length === 0) {
       const res = await measurementApi.me();
       measurements.value = res.data;
@@ -653,6 +1132,61 @@ watch(() => route.query.tab, (newTab) => {
 
 .habit-item {
   margin: 6px 0;
+}
+
+.history-card {
+  margin-bottom: 12px;
+  border-radius: 12px;
+}
+
+.history-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  color: #2f4056;
+}
+
+.family-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.family-history-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.family-relation {
+  color: #334155;
+  font-weight: 600;
+}
+
+.family-sep {
+  color: #94a3b8;
+}
+
+.family-disease {
+  color: #0f172a;
+}
+
+.family-history-editor {
+  width: 100%;
+}
+.mr-8 {
+  margin-right: 8px;
+}
+.mb-8 {
+  margin-bottom: 8px;
+}
+
+.family-history-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 .bp-value {

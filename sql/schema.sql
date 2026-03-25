@@ -7,7 +7,6 @@ CREATE TABLE IF NOT EXISTS sys_users (
     updated_at DATETIME NOT NULL,
     username VARCHAR(50) NOT NULL UNIQUE,
     password VARCHAR(120) NOT NULL,
-    full_name VARCHAR(50) NOT NULL,
     role VARCHAR(50) NOT NULL,
     enabled BIT NOT NULL
 );
@@ -43,7 +42,36 @@ CREATE TABLE IF NOT EXISTS medical_histories (
     smoking_habit VARCHAR(120),
     drinking_habit VARCHAR(120),
     diet_habit VARCHAR(255),
-    exercise_habit VARCHAR(255)
+    exercise_habit VARCHAR(255),
+    source_type VARCHAR(30)
+);
+
+CREATE TABLE IF NOT EXISTS medical_history_diseases (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    medical_history_id BIGINT NOT NULL,
+    disease_name VARCHAR(80) NOT NULL,
+    treatment_status VARCHAR(255),
+    checked_at DATE
+);
+
+CREATE TABLE IF NOT EXISTS medical_history_genetic_records (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    medical_history_id BIGINT NOT NULL,
+    disease_name VARCHAR(80) NOT NULL,
+    relation_to_resident VARCHAR(80) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS medical_history_allergy_records (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    medical_history_id BIGINT NOT NULL,
+    allergen VARCHAR(120) NOT NULL,
+    allergic_reaction VARCHAR(255)
 );
 
 CREATE TABLE IF NOT EXISTS health_measurements (
@@ -163,9 +191,27 @@ CREATE TABLE IF NOT EXISTS health_assessments (
     assessment_date DATETIME NOT NULL,
     health_score INT,
     health_level VARCHAR(20),
+    disease_type VARCHAR(80),
     evaluation VARCHAR(1000),
     guidance VARCHAR(1000),
     doctor_name VARCHAR(50)
+);
+
+CREATE TABLE IF NOT EXISTS intervention_records (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    resident_id BIGINT,
+    doctor_id BIGINT,
+    doctor_name VARCHAR(50),
+    intervention_type VARCHAR(80) NOT NULL,
+    target_metric VARCHAR(80) NOT NULL,
+    before_value DECIMAL(10,2),
+    after_value DECIMAL(10,2),
+    intervention_date DATETIME NOT NULL,
+    notes VARCHAR(1000),
+    effect_level VARCHAR(30),
+    auto_evaluation VARCHAR(500)
 );
 
 CREATE TABLE IF NOT EXISTS backup_records (
@@ -181,6 +227,10 @@ CREATE TABLE IF NOT EXISTS backup_records (
 );
 
 ALTER TABLE medical_histories ADD INDEX idx_medical_resident (resident_id);
+ALTER TABLE medical_histories ADD UNIQUE INDEX uk_medical_resident (resident_id);
+ALTER TABLE medical_history_diseases ADD INDEX idx_history_disease_history (medical_history_id);
+ALTER TABLE medical_history_genetic_records ADD INDEX idx_history_genetic_history (medical_history_id);
+ALTER TABLE medical_history_allergy_records ADD INDEX idx_history_allergy_history (medical_history_id);
 ALTER TABLE health_measurements ADD INDEX idx_measure_resident (resident_id);
 ALTER TABLE visit_records ADD INDEX idx_visit_resident (resident_id);
 ALTER TABLE medication_records ADD INDEX idx_medication_resident (resident_id);
@@ -189,4 +239,5 @@ ALTER TABLE follow_up_plans ADD INDEX idx_plan_resident (resident_id);
 ALTER TABLE follow_up_records ADD INDEX idx_record_resident (resident_id);
 ALTER TABLE alert_records ADD INDEX idx_alert_resident (resident_id);
 ALTER TABLE health_assessments ADD INDEX idx_assessment_resident (resident_id);
+ALTER TABLE intervention_records ADD INDEX idx_intervention_resident (resident_id);
 ALTER TABLE backup_records ADD INDEX idx_backup_created (created_at);
