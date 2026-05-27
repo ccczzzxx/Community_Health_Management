@@ -1,0 +1,1 @@
+import{as as e}from"./index-3iYv1T9E.js";const a=e("aiChat",{state:()=>({messages:[{role:"assistant",content:"您好！我是您的AI健康助手。您可以向我咨询日常护理、慢性病管理、饮食建议等健康相关问题。"}]}),actions:{addMessage(s){this.messages.push(s)},clearMessages(){this.messages=[{role:"assistant",content:"您好！我是您的AI健康助手。您可以向我咨询日常护理、慢性病管理、饮食建议等健康相关问题。"}]}}});export{a as u};
