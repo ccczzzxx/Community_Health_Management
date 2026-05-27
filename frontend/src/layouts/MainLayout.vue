@@ -1,5 +1,5 @@
 <template>
-  <el-container style="min-height: 100vh">
+  <el-container class="layout-container">
     <el-header class="header">
       <div class="header-left">
         <img :src="logoImg" alt="Logo" class="logo-img" />
@@ -14,7 +14,7 @@
         </el-button>
       </div>
     </el-header>
-    <el-container>
+    <el-container class="main-container">
       <el-aside width="220px" class="aside">
         <el-menu
           :default-active="$route.fullPath"
@@ -70,6 +70,10 @@
             <el-menu-item index="/knowledge">
               <el-icon><Reading /></el-icon>
               <span>健康知识</span>
+            </el-menu-item>
+            <el-menu-item index="/ai-assistant">
+              <el-icon><ChatDotRound /></el-icon>
+              <span>健康助手</span>
             </el-menu-item>
           </template>
 
@@ -211,17 +215,19 @@
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "../store/auth";
+import { useAiChatStore } from "../store/aiChat";
 import logoImg from "../assets/社区健康档案管理系统logo设计.png";
 import { 
   DataBoard, User, Bell, Reading, UserFilled, 
   Calendar, Monitor, Document, Guide, Warning, 
   Setting, Operation, TrendCharts, PieChart,
   SwitchButton, InfoFilled, FirstAidKit, List,
-  Management, Check, Lock
+  Management, Check, Lock, ChatDotRound
 } from "@element-plus/icons-vue";
 
 const router = useRouter();
 const auth = useAuthStore();
+const aiChatStore = useAiChatStore();
 
 const roleName = computed(() => {
   const roles = {
@@ -245,11 +251,17 @@ const roleType = computed(() => {
 
 const onLogout = () => {
   auth.logout();
+  aiChatStore.clearMessages(); // 退出登录时清空AI聊天记录
   router.push("/login");
 };
 </script>
 
 <style scoped>
+.layout-container {
+  height: 100vh;
+  overflow: hidden;
+}
+
 .header {
   background-color: #ffffff;
   border-bottom: 1px solid #f0f0f0;
@@ -260,6 +272,12 @@ const onLogout = () => {
   height: 64px !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
   z-index: 100;
+  flex-shrink: 0;
+}
+
+.main-container {
+  height: calc(100vh - 64px);
+  overflow: hidden;
 }
 
 .header-left {
@@ -295,10 +313,21 @@ const onLogout = () => {
   background-color: #2f4056;
   transition: width 0.3s ease;
   box-shadow: 2px 0 8px rgba(0,0,0,0.1);
+  height: 100%;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+/* 隐藏侧边栏原生滚动条，保留滚动功能 */
+.aside::-webkit-scrollbar {
+  width: 6px;
+}
+.aside::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
 }
 
 .sidebar-menu {
-  height: calc(100vh - 64px);
   border-right: none;
   background-color: #2f4056;
 }
@@ -340,5 +369,7 @@ const onLogout = () => {
 .main-content {
   padding: 24px;
   background-color: #f5f7fa;
+  height: 100%;
+  overflow-y: auto;
 }
 </style>

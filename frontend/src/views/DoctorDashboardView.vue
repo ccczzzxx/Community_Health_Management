@@ -139,7 +139,12 @@ const loadData = async () => {
     recentAlerts.value = (alertRes.data || []).slice(0, 5);
 
     await nextTick();
-    renderDiseaseChart(indicatorRes.data || []);
+    // 将后端返回的对象格式转换为 ECharts 需要的数组格式
+    const indicatorData = indicatorRes.data ? [
+      { name: "指标异常", value: indicatorRes.data.abnormal || 0 },
+      { name: "指标正常", value: indicatorRes.data.normal || 0 }
+    ] : [];
+    renderDiseaseChart(indicatorData);
   } catch (error) {
     console.error("加载工作台数据失败", error);
   } finally {

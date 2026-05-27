@@ -54,17 +54,6 @@
         </el-card>
       </el-col>
     </el-row>
-
-    <!-- 干预达标率简报 -->
-    <el-card class="page-card">
-      <template #header>
-        <div class="card-header">
-          <span class="title">近期干预效果评估 (近6个月)</span>
-          <el-button type="primary" link @click="$router.push('/intervention-effect')">详情</el-button>
-        </div>
-      </template>
-      <div ref="effectChartRef" class="chart-box-sm"></div>
-    </el-card>
   </div>
 </template>
 

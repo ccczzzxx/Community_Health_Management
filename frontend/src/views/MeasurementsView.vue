@@ -8,6 +8,9 @@
             <span class="title">健康检测记录</span>
           </div>
           <div class="header-right">
+            <el-button type="info" @click="showStandardsDialog = true">
+              <el-icon><Document /></el-icon> 判定标准
+            </el-button>
             <el-select v-model="selectedResidentId" placeholder="选择居民查看" clearable style="width: 220px; margin-right: 12px" @change="onResidentChange">
               <el-option v-for="item in residents" :key="item.id" :label="`${item.name} (${item.archiveNo})`" :value="item.id" />
             </el-select>
@@ -80,6 +83,54 @@
       <div ref="chartRef" class="chart-box"></div>
     </el-card>
 
+    <!-- 预警判定标准弹窗 -->
+    <el-dialog v-model="showStandardsDialog" title="预警判定规则（基于医学标准）" width="900px">
+      <div class="standards-content">
+        <el-divider content-position="left">血压判定标准</el-divider>
+        <el-table :data="bpStandards" border stripe size="small">
+          <el-table-column prop="metric" label="指标" width="150" />
+          <el-table-column prop="normal" label="正常范围" width="200" />
+          <el-table-column prop="low" label="低风险" width="180" />
+          <el-table-column prop="medium" label="中风险" width="180" />
+          <el-table-column prop="high" label="高风险" width="180" />
+          <el-table-column prop="critical" label="极高危" width="180" />
+        </el-table>
+
+        <el-divider content-position="left">血糖、血脂、心率判定标准</el-divider>
+        <el-table :data="otherStandards" border stripe size="small">
+          <el-table-column prop="metric" label="指标" width="150" />
+          <el-table-column prop="normal" label="正常范围" width="200" />
+          <el-table-column prop="low" label="低风险" width="180" />
+          <el-table-column prop="medium" label="中风险" width="180" />
+          <el-table-column prop="high" label="高风险" width="180" />
+          <el-table-column prop="critical" label="极高危" width="180" />
+        </el-table>
+
+        <el-divider content-position="left">预警级别说明</el-divider>
+        <el-descriptions :column="1" border>
+          <el-descriptions-item label="极高危 (CRITICAL)">
+            <el-tag type="danger" effect="dark">深红色</el-tag>
+            <span style="margin-left: 10px">指标严重异常，建议立即就医处理</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="高风险 (HIGH)">
+            <el-tag type="danger">红色</el-tag>
+            <span style="margin-left: 10px">指标显著异常，需重点关注</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="中风险 (MEDIUM)">
+            <el-tag type="warning">橙色</el-tag>
+            <span style="margin-left: 10px">指标轻度异常，建议关注或就医咨询</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="低风险 (LOW)">
+            <el-tag type="info">蓝色</el-tag>
+            <span style="margin-left: 10px">指标处于正常高值或轻微异常，建议定期监测</span>
+          </el-descriptions-item>
+        </el-descriptions>
+      </div>
+      <template #footer>
+        <el-button @click="showStandardsDialog = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 新增弹窗 -->
     <el-dialog v-model="showDialog" title="录入健康检测数据" width="580px" class="custom-dialog">
       <el-form :model="form" label-position="top" class="p-20">
@@ -145,7 +196,7 @@
 import * as echarts from "echarts";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
-import { Monitor, Plus } from "@element-plus/icons-vue";
+import { Monitor, Plus, Document } from "@element-plus/icons-vue";
 import { measurementApi, residentApi } from "../api/modules";
 import { useAuthStore } from "../store/auth";
 import { formatChartTime, formatFriendlyDateTime } from "../utils/datetime";
@@ -159,6 +210,53 @@ const residents = ref([]);
 const selectedResidentId = ref();
 const list = ref([]);
 const showDialog = ref(false);
+const showStandardsDialog = ref(false);
+
+const bpStandards = ref([
+  {
+    metric: "收缩压",
+    normal: "90-119 mmHg",
+    low: "120-139 mmHg (正常高值)",
+    medium: "140-159 mmHg (1级高血压) 或 <90 mmHg (偏低)",
+    high: "160-179 mmHg (2级高血压)",
+    critical: "≥180 mmHg"
+  },
+  {
+    metric: "舒张压",
+    normal: "60-79 mmHg",
+    low: "80-89 mmHg (正常高值)",
+    medium: "90-99 mmHg (1级高血压) 或 <60 mmHg (偏低)",
+    high: "100-119 mmHg (2级高血压)",
+    critical: "≥120 mmHg"
+  }
+]);
+
+const otherStandards = ref([
+  {
+    metric: "空腹血糖",
+    normal: "3.9-6.0 mmol/L",
+    low: "6.1-6.9 mmol/L (空腹血糖受损)",
+    medium: "7.0-11.0 mmol/L (偏高) 或 <3.9 mmol/L (偏低)",
+    high: "11.1-16.6 mmol/L (显著升高)",
+    critical: "≥16.7 mmol/L"
+  },
+  {
+    metric: "血脂(总胆)",
+    normal: "<5.2 mmol/L",
+    low: "5.2-5.6 mmol/L (偏高)",
+    medium: "5.7-6.1 mmol/L (边缘升高)",
+    high: "6.2-7.1 mmol/L (显著升高)",
+    critical: "≥7.2 mmol/L"
+  },
+  {
+    metric: "心率",
+    normal: "60-89 次/分",
+    low: "90-99 次/分 (偏快)",
+    medium: "100-119 次/分 (窦性心动过速) 或 50-59 次/分 (窦性心动过缓)",
+    high: "120-149 次/分 (显著增快) 或 40-49 次/分 (显著减慢)",
+    critical: "≥150 次/分 或 <40 次/分"
+  }
+]);
 const defaultForm = () => ({
   residentId: null,
   measuredAt: new Date().toISOString().slice(0, 19),
@@ -342,5 +440,9 @@ onBeforeUnmount(() => {
 .custom-dialog :deep(.el-dialog__title) {
   font-weight: 700;
   color: #2f4056;
+}
+.standards-content {
+  max-height: 600px;
+  overflow-y: auto;
 }
 </style>

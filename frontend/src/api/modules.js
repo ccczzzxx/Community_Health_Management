@@ -110,3 +110,7 @@ export const interventionApi = {
   list: (params) => http.get("/interventions", { params }),
   create: (payload) => http.post("/interventions", payload)
 };
+
+export const aiApi = {
+  chat: (payload) => http.post("/ai/chat", payload)
+};

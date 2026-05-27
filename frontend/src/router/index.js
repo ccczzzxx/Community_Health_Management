@@ -26,6 +26,7 @@ const PhmDashboardView = () => import("../views/PhmDashboardView.vue");
 const PermissionManagementView = () => import("../views/PermissionManagementView.vue");
 const BackupManagementView = () => import("../views/BackupManagementView.vue");
 const DiseaseAnalysisView = () => import("../views/DiseaseAnalysisView.vue");
+const AiAssistantView = () => import("../views/AiAssistantView.vue");
 
 // 补齐缺失视图导入
 const SystemLogsView = () => import("../views/SystemLogsView.vue");
@@ -66,6 +67,7 @@ const router = createRouter({
         { path: "health-reminders", name: "health-reminders", component: HealthRemindersView },
         { path: "my-profile", name: "my-profile", component: MyProfileView },
         { path: "knowledge", name: "knowledge", component: HealthKnowledgeView },
+        { path: "ai-assistant", name: "ai-assistant", component: AiAssistantView },
 
         // Admin routes
         { path: "users", name: "users", component: UserManagementView },
